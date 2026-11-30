@@ -22,11 +22,13 @@ class YearlyMaintenanceFeePosting {
         $last_date = $date->format('d');
 
         if (date('d') != $last_date) {
-            die(); //No need to run further
+            // Not the last day of the month. Return, never die(): this runs
+            // inside schedule:run, and exiting kills every other task due.
+            return;
         }
 
         $accountType = SavingsProduct::whereDoesntHave('maintenanceFee', function (Builder $query) use ($month, $year) {
-            $query->whereRaw("YEAR(created_at) = '$year'");
+            $query->whereYear('created_at', $year); // works on MySQL and PostgreSQL
         })
             ->where('maintenance_fee', '>', 0)
             ->where('maintenance_fee_posting_period', $month)
@@ -34,7 +36,7 @@ class YearlyMaintenanceFeePosting {
             ->first();
 
         if (!$accountType) {
-            die();
+            return;
         }
 
         $accounts = $accountType->accounts;

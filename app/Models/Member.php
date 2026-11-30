@@ -65,7 +65,7 @@ class Member extends Model {
                 $national = ltrim($digits, '0');
                 if ($isPhone($word) && strlen($digits) >= 3 && $national !== '') {
                     $q->orWhere('members.mobile', 'like', "%$national%")
-                        ->orWhereRaw("CONCAT(IFNULL(members.country_code, ''), TRIM(LEADING '0' FROM members.mobile)) LIKE ?", ["%$digits%"]);
+                        ->orWhereRaw("CONCAT(COALESCE(members.country_code, ''), TRIM(LEADING '0' FROM members.mobile)) LIKE ?", ["%$digits%"]);
                 }
             });
         }
