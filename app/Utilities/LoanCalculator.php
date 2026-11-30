@@ -159,13 +159,16 @@ class LoanCalculator
         // Total payable = (interest × all months) + principal at end
         $this->payable_amount = ($monthly_interest * $this->term) + $this->amount;
 
-        $date    = $this->first_payment_date;
-        $penalty = ($this->late_payment_penalties / 100) * $monthly_interest;
+        $date = $this->first_payment_date;
 
         $data = [];
         for ($i = 0; $i < $this->term; $i++) {
             $is_last_payment  = ($i === $this->term - 1);
             $principal_amount = $is_last_payment ? $this->amount : 0;
+            // Same rule as the other products: the daily penalty is the rate
+            // on the principal in the installment. The interest-only months
+            // carry no principal, so theirs is the rate on the interest.
+            $penalty = ($this->late_payment_penalties / 100) * ($principal_amount > 0 ? $principal_amount : $monthly_interest);
             $amount_to_pay    = $is_last_payment ? ($this->amount + $monthly_interest) : $monthly_interest;
             $balance          = $is_last_payment ? 0 : $this->amount;
 
