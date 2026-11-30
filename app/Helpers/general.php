@@ -1100,7 +1100,7 @@ if (! function_exists('get_account_balance')) {
     function get_account_balance($account_id, $member_id)
     {
         $blockedAmount = App\Models\Guarantor::join('loans', 'loans.id', 'guarantors.loan_id')
-            ->whereRaw('loans.status = 0 OR loans.status = 1')
+            ->whereIn('loans.status', [0, 1])
             ->where('guarantors.member_id', $member_id)
             ->where('guarantors.savings_account_id', $account_id)
             ->sum('guarantors.amount');
@@ -1134,7 +1134,7 @@ if (! function_exists('get_blocked_balance')) {
     {
 
         $blockedAmount = App\Models\Guarantor::join('loans', 'loans.id', 'guarantors.loan_id')
-            ->whereRaw('loans.status = 0 OR loans.status = 1')
+            ->whereIn('loans.status', [0, 1])
             ->where('guarantors.member_id', $member_id)
             ->where('guarantors.savings_account_id', $account_id)
             ->sum('guarantors.amount');

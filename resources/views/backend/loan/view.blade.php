@@ -298,7 +298,7 @@
                         <span>{{ _lang("Guarantors") }}</span>
                         <a
                            class="btn btn-primary btn-xs ml-auto ajax-modal"
-                           href="{{ route('guarantors.create') }}" data-title="{{ _lang('Add Guarantor') }}"
+                           href="{{ route('guarantors.create', ['loan_id' => $loan->id]) }}" data-title="{{ _lang('Add Guarantor') }}"
                            ><i class="ti-plus"></i>
                         {{ _lang("Add New") }}</a
                            >
@@ -308,18 +308,38 @@
                            <table id="guarantors_table" class="table table-bordered mt-2">
                               <thead>
                                  <tr>
-                                    <th>{{ _lang('Loan ID') }}</th>
                                     <th>{{ _lang('Guarantor') }}</th>
-                                    <th>{{ _lang('Amount') }}</th>
+                                    <th>{{ _lang('Phone') }}</th>
+                                    <th>{{ _lang('NIN') }}</th>
+                                    <th>{{ _lang('Details') }}</th>
+                                    <th>{{ _lang('Amount Guaranteed') }}</th>
                                     <th class="text-center">{{ _lang('Action') }}</th>
                                  </tr>
                               </thead>
                               <tbody>
                                  @foreach($guarantors as $guarantor)
                                  <tr data-id="row_{{ $guarantor->id }}">
-                                    <td class='loan_id'>{{ $guarantor->loan->loan_id }}</td>
-                                    <td class='member_id'>{{ $guarantor->member->name }}</td>
-                                    <td class='amount'>{{ decimalPlace($guarantor->amount, currency($loan->currency->name)) }}</td>
+                                    <td>
+                                       {{ $guarantor->display_name }}
+                                       @if($guarantor->isExternal())
+                                       <span class="badge badge-warning">{{ _lang('Outside') }}</span>
+                                       @else
+                                       <span class="badge badge-info">{{ _lang('Member') }}</span>
+                                       @endif
+                                    </td>
+                                    <td>{{ $guarantor->display_phone ?: '-' }}</td>
+                                    <td>{{ $guarantor->display_nin ?: '-' }}</td>
+                                    <td>
+                                       @if($guarantor->isExternal())
+                                          <div>{{ $guarantor->address }}</div>
+                                          @if($guarantor->relationship)<small class="text-muted d-block">{{ _lang('Relationship') }}: {{ $guarantor->relationship }}</small>@endif
+                                          @if($guarantor->occupation)<small class="text-muted d-block">{{ _lang('Occupation') }}: {{ $guarantor->occupation }}</small>@endif
+                                          @if($guarantor->id_document)<a href="{{ asset('uploads/media/' . $guarantor->id_document) }}" target="_blank"><small>{{ _lang('View ID copy') }}</small></a>@endif
+                                       @else
+                                          <small class="text-muted">{{ _lang('Savings blocked on account') }} {{ $guarantor->savingsAccount->account_number }}</small>
+                                       @endif
+                                    </td>
+                                    <td>{{ decimalPlace($guarantor->amount, currency($loan->currency->name)) }}</td>
                                     <td class="text-center">
                                        <span class="dropdown">
                                           <button class="btn btn-primary dropdown-toggle btn-xs" type="button" id="dropdownMenuButton" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -338,7 +358,7 @@
                                  </tr>
                                  @endforeach
                                  <tr>
-                                    <td colspan="2">{{ _lang('Grand Total') }}</td>
+                                    <td colspan="4">{{ _lang('Grand Total') }}</td>
                                     <td colspan="2"><b>{{ decimalPlace($guarantors->sum('amount'), currency($loan->currency->name)) }}</b></td>
                                  </tr>
                               </tbody>

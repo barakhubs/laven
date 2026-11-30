@@ -149,16 +149,16 @@
                            <table id="guarantors_table" class="table table-bordered mt-2">
                               <thead>
                                  <tr>
-                                    <th>{{ _lang('Loan ID') }}</th>
                                     <th>{{ _lang('Guarantor') }}</th>
-                                    <th>{{ _lang('Amount') }}</th>
+                                    <th>{{ _lang('Phone') }}</th>
+                                    <th>{{ _lang('Amount Guaranteed') }}</th>
                                  </tr>
                               </thead>
                               <tbody>
                                  @foreach($loan->guarantors as $guarantor)
                                  <tr data-id="row_{{ $guarantor->id }}">
-                                    <td class='loan_id'>{{ $guarantor->loan->loan_id }}</td>
-                                    <td class='member_id'>{{ $guarantor->member->name }}</td>
+                                    <td>{{ $guarantor->display_name }}</td>
+                                    <td>{{ $guarantor->display_phone ?: '-' }}</td>
                                     <td class='amount'>{{ decimalPlace($guarantor->amount, currency($loan->currency->name)) }}</td>
                                  </tr>
                                  @endforeach

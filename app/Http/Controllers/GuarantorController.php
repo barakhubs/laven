@@ -27,9 +27,10 @@ class GuarantorController extends Controller {
     public function create(Request $request) {
         if (!$request->ajax()) {
             return back();
-        } else {
-            return view('backend.guarantor.modal.create');
         }
+        $loan = $request->filled('loan_id') ? Loan::find($request->loan_id) : null;
+
+        return view('backend.guarantor.modal.create', compact('loan'));
     }
 
     /**
@@ -39,66 +40,7 @@ class GuarantorController extends Controller {
      * @return \Illuminate\Http\Response
      */
     public function store(Request $request) {
-        $loan = Loan::find($request->loan_id);
-
-        $validator = Validator::make($request->all(), [
-            'loan_id'            => 'required',
-            'savings_account_id' => 'required',
-            'member_id'          => 'required|not_in:' . $loan->borrower_id,
-            'amount'             => 'required|numeric',
-        ], [
-            'member_id.not_in' => $loan->borrower->name . ' ' . _lang('is the borrower of Loan') . ' (' . $loan->loan_id . ')',
-        ]);
-
-        if ($validator->fails()) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => $validator->errors()->all()]);
-            } else {
-                return redirect()->route('guarantors.create')
-                    ->withErrors($validator)
-                    ->withInput();
-            }
-        }
-
-        $account = SavingsAccount::find($request->savings_account_id);
-
-        if ($account->savings_type->currency_id != $loan->currency_id) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => _lang('Loan currency and account currency is mismatch')]);
-            } else {
-                return back()
-                    ->with('error', _lang('Loan currency and account currency is mismatch'))
-                    ->withInput();
-            }
-        }
-
-        if ($request->amount > get_account_balance($account->id, $request->member_id)) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => _lang('Insufficient account balance')]);
-            } else {
-                return back()
-                    ->with('error', _lang('Insufficient account balance'))
-                    ->withInput();
-            }
-        }
-
-        $guarantor                     = new Guarantor();
-        $guarantor->loan_id            = $request->input('loan_id');
-        $guarantor->member_id          = $request->input('member_id');
-        $guarantor->savings_account_id = $request->input('savings_account_id');
-        $guarantor->amount             = $request->input('amount');
-
-        $guarantor->save();
-
-        //Prefix Output
-        $guarantor->loan_id = $guarantor->loan->loan_id;
-
-        if (!$request->ajax()) {
-            return redirect()->route('guarantors.create')->with('success', _lang('Saved Successfully'));
-        } else {
-            return response()->json(['result' => 'success', 'action' => 'store', 'message' => _lang('Saved Successfully'), 'data' => $guarantor, 'table' => '#guarantors_table']);
-        }
-
+        return $this->save($request, new Guarantor(), 'store', _lang('Saved Successfully'));
     }
 
     /**
@@ -108,12 +50,13 @@ class GuarantorController extends Controller {
      * @return \Illuminate\Http\Response
      */
     public function edit(Request $request, $id) {
-        $guarantor = Guarantor::find($id);
+        $guarantor = Guarantor::findOrFail($id);
         if (!$request->ajax()) {
             return back();
-        } else {
-            return view('backend.guarantor.modal.edit', compact('guarantor', 'id'));
         }
+        $loan = $guarantor->loan;
+
+        return view('backend.guarantor.modal.edit', compact('guarantor', 'id', 'loan'));
     }
 
     /**
@@ -124,66 +67,7 @@ class GuarantorController extends Controller {
      * @return \Illuminate\Http\Response
      */
     public function update(Request $request, $id) {
-        $loan = Loan::find($request->loan_id);
-
-        $validator = Validator::make($request->all(), [
-            'loan_id'            => 'required',
-            'member_id'          => 'required|not_in:' . $loan->borrower_id,
-            'savings_account_id' => 'required',
-            'amount'             => 'required|numeric',
-        ]);
-
-        if ($validator->fails()) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => $validator->errors()->all()]);
-            } else {
-                return redirect()->route('guarantors.edit', $id)
-                    ->withErrors($validator)
-                    ->withInput();
-            }
-        }
-
-        $account = SavingsAccount::find($request->savings_account_id);
-
-        if ($account->savings_type->currency_id != $loan->currency_id) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => _lang('Loan currency and account currency is mismatch')]);
-            } else {
-                return back()
-                    ->with('error', _lang('Loan currency and account currency is mismatch'))
-                    ->withInput();
-            }
-        }
-
-        $guarantor      = Guarantor::find($id);
-        $previousAmount = $request->member_id == $guarantor->member_id ? $guarantor->amount : 0;
-
-        if ($request->amount > get_account_balance($account->id, $request->member_id) + $previousAmount) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => _lang('Insufficient account balance')]);
-            } else {
-                return back()
-                    ->with('error', _lang('Insufficient account balance'))
-                    ->withInput();
-            }
-        }
-
-        $guarantor->loan_id            = $request->input('loan_id');
-        $guarantor->member_id          = $request->input('member_id');
-        $guarantor->savings_account_id = $request->input('savings_account_id');
-        $guarantor->amount             = $request->input('amount');
-
-        $guarantor->save();
-
-        //Prefix Output
-        $guarantor->loan_id = $guarantor->loan->loan_id;
-
-        if (!$request->ajax()) {
-            return redirect()->route('guarantors.index')->with('success', _lang('Updated Successfully'));
-        } else {
-            return response()->json(['result' => 'success', 'action' => 'update', 'message' => _lang('Updated Successfully'), 'data' => $guarantor, 'table' => '#guarantors_table']);
-        }
-
+        return $this->save($request, Guarantor::findOrFail($id), 'update', _lang('Updated Successfully'));
     }
 
     /**
@@ -196,9 +80,141 @@ class GuarantorController extends Controller {
         if (! auth()->user()->isSuperAdmin()) {
             abort(403, 'Only Super Admins can delete records.');
         }
-        $guarantor = Guarantor::find($id);
+        $guarantor = Guarantor::findOrFail($id);
+        $document  = $guarantor->id_document;
         $guarantor->delete();
+        $this->deleteDocument($document);
+
         return back()->with('success', _lang('Deleted Successfully'));
     }
-}
 
+    /**
+     * Validate and save a guarantor. A member guarantor pledges savings (the
+     * amount is blocked on their account); an outside guarantor is recorded by
+     * name, phone, NIN and address and nothing is blocked.
+     */
+    private function save(Request $request, Guarantor $guarantor, string $action, string $message) {
+        $loan = Loan::find($request->loan_id);
+        if (! $loan) {
+            return $this->fail($request, [_lang('Select the loan this guarantor is for')]);
+        }
+
+        $type = $request->input('guarantor_type') === Guarantor::EXTERNAL ? Guarantor::EXTERNAL : Guarantor::MEMBER;
+
+        $rules = [
+            'loan_id' => 'required',
+            'amount'  => 'required|numeric|gt:0',
+        ];
+        $messages = [];
+
+        if ($type === Guarantor::MEMBER) {
+            $rules['member_id']          = 'required|not_in:' . $loan->borrower_id;
+            $rules['savings_account_id'] = 'required';
+            $messages['member_id.not_in'] = $loan->borrower->name . ' ' . _lang('is the borrower of Loan') . ' (' . $loan->loan_id . ')';
+        } else {
+            $rules += [
+                'name'         => 'required|string|max:191',
+                'country_code' => 'required|string|max:10',
+                'phone'        => 'required|string|max:30',
+                'nin'          => 'required|string|size:14|alpha_num',
+                'address'      => 'required|string|max:1000',
+                'relationship' => 'nullable|string|max:100',
+                'occupation'   => 'nullable|string|max:150',
+                'id_document'  => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096',
+            ];
+            $messages['nin.size'] = _lang('NIN must be exactly 14 letters and numbers');
+        }
+
+        $validator = Validator::make($request->all(), $rules, $messages);
+        if ($validator->fails()) {
+            return $this->fail($request, $validator->errors()->all());
+        }
+
+        if ($type === Guarantor::MEMBER) {
+            $account = SavingsAccount::find($request->savings_account_id);
+            if (! $account || $account->member_id != $request->member_id) {
+                return $this->fail($request, [_lang('Select one of the guarantor\'s savings accounts')]);
+            }
+            if ($account->savings_type->currency_id != $loan->currency_id) {
+                return $this->fail($request, [_lang('Loan currency and account currency is mismatch')]);
+            }
+            // On edit, what this guarantee already blocks on the same member is available again.
+            $previousAmount = $guarantor->exists && $guarantor->member_id == $request->member_id
+                && $guarantor->savings_account_id == $request->savings_account_id ? (float) $guarantor->amount : 0;
+            if ($request->amount > get_account_balance($account->id, $request->member_id) + $previousAmount) {
+                return $this->fail($request, [_lang('Insufficient account balance')]);
+            }
+        } else {
+            $nin = strtoupper(trim($request->nin));
+            if ($loan->borrower->nin && strtoupper($loan->borrower->nin) === $nin) {
+                return $this->fail($request, [_lang('This NIN belongs to the borrower of this loan; the borrower cannot guarantee their own loan')]);
+            }
+        }
+
+        $oldDocument = $guarantor->id_document;
+
+        $guarantor->loan_id        = $loan->id;
+        $guarantor->guarantor_type = $type;
+        $guarantor->amount         = $request->input('amount');
+
+        if ($type === Guarantor::MEMBER) {
+            $guarantor->member_id          = $request->input('member_id');
+            $guarantor->savings_account_id = $request->input('savings_account_id');
+            $guarantor->name = $guarantor->phone = $guarantor->nin = $guarantor->address = null;
+            $guarantor->relationship = $guarantor->occupation = $guarantor->id_document = null;
+        } else {
+            $guarantor->member_id          = null;
+            $guarantor->savings_account_id = null;
+            $guarantor->name               = trim($request->input('name'));
+            $guarantor->phone              = $this->e164($request->input('country_code'), $request->input('phone'));
+            $guarantor->nin                = strtoupper(trim($request->input('nin')));
+            $guarantor->address            = trim($request->input('address'));
+            $guarantor->relationship       = $request->filled('relationship') ? trim($request->input('relationship')) : null;
+            $guarantor->occupation         = $request->filled('occupation') ? trim($request->input('occupation')) : null;
+
+            if ($request->hasFile('id_document')) {
+                $file     = $request->file('id_document');
+                $fileName = 'guarantor_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . strtolower($file->getClientOriginalExtension());
+                $file->move(public_path() . '/uploads/media/', $fileName);
+                $guarantor->id_document = $fileName;
+            }
+        }
+
+        $guarantor->save();
+
+        if ($oldDocument && $oldDocument !== $guarantor->id_document) {
+            $this->deleteDocument($oldDocument);
+        }
+
+        if (! $request->ajax()) {
+            return back()->with('success', $message);
+        }
+
+        return response()->json(['result' => 'success', 'action' => $action, 'message' => $message, 'data' => $guarantor, 'table' => '#guarantors_table']);
+    }
+
+    private function fail(Request $request, array $errors) {
+        if ($request->ajax()) {
+            return response()->json(['result' => 'error', 'message' => $errors]);
+        }
+
+        return back()->withErrors($errors)->withInput();
+    }
+
+    /** "+256772123456" from the dial code and however the number was typed (0772…, 772…, 256772…). */
+    private function e164(string $countryCode, string $phone): string {
+        $cc     = preg_replace('/\D/', '', $countryCode);
+        $digits = preg_replace('/\D/', '', $phone);
+        if ($cc !== '' && str_starts_with($digits, $cc) && strlen($digits) > 10) {
+            $digits = substr($digits, strlen($cc));
+        }
+
+        return '+' . $cc . ltrim($digits, '0');
+    }
+
+    private function deleteDocument(?string $file): void {
+        if ($file && is_file(public_path('uploads/media/' . $file))) {
+            @unlink(public_path('uploads/media/' . $file));
+        }
+    }
+}
