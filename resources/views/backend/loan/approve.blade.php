@@ -77,9 +77,29 @@
 									<td>- {{ decimalPlace($fees['processing'], currency($loan->currency->name)) }}</td>
 								</tr>
 								@endif
+								@if($accountFeeDue > 0)
+								<tr id="account_fee_row" class="d-none">
+									<td>{{ _lang("Less: Account Creation Fee") }}</td>
+									<td>- {{ decimalPlace($accountFeeDue, currency($loan->currency->name)) }}</td>
+								</tr>
+								@endif
 								<tr>
 									<td><b>{{ _lang("Amount Paid Out to Client") }}</b></td>
-									<td><b>{{ decimalPlace($disbursedAmount, currency($loan->currency->name)) }}</b></td>
+									<td><b id="payout_amount">{{ decimalPlace($disbursedAmount, currency($loan->currency->name)) }}</b></td>
+								</tr>
+								<tr>
+									<td>{{ _lang("Account Creation Fee") }}</td>
+									<td>
+									@if($accountFeePaid)
+										<span class="badge badge-success">{{ _lang('Paid') }}</span>
+										{{ decimalPlace($accountFeePaid->amount, currency($loan->currency->name)) }} &middot; {{ $accountFeePaid->paid_on->format(get_date_format()) }} &middot; {{ $accountFeePaid->method_label }}
+									@elseif($accountFeeDue > 0)
+										<span class="badge badge-danger">{{ _lang('Not paid') }}</span>
+										{{ decimalPlace($accountFeeDue, currency($loan->currency->name)) }} {{ _lang('must be paid before this loan is given out') }}
+									@else
+										<span class="text-muted">{{ _lang('Not required') }}</span>
+									@endif
+									</td>
 								</tr>
 								<tr>
 									<td>{{ _lang("Late Payment Penalties") }}</td>
@@ -87,6 +107,22 @@
 								</tr>
 							</table>
 						</div>
+
+						@if($accountFeeDue > 0)
+						<div class="col-lg-12">
+							<div class="form-group">
+								<label class="control-label">{{ _lang('How is the account creation fee paid?') }}</label>
+								<div class="custom-control custom-radio">
+									<input type="radio" class="custom-control-input" id="account_fee_cash" name="account_fee_method" value="cash" {{ old('account_fee_method') == 'cash' ? 'checked' : '' }} required>
+									<label class="custom-control-label" for="account_fee_cash">{{ _lang('Client paid it in cash') }}</label>
+								</div>
+								<div class="custom-control custom-radio">
+									<input type="radio" class="custom-control-input" id="account_fee_deduct" name="account_fee_method" value="deduct" {{ old('account_fee_method') == 'deduct' ? 'checked' : '' }}>
+									<label class="custom-control-label" for="account_fee_deduct">{{ _lang('Deduct it from the payout') }} ({{ decimalPlace($disbursedAmount - $accountFeeDue, currency($loan->currency->name)) }} {{ _lang('paid out') }})</label>
+								</div>
+							</div>
+						</div>
+						@endif
 
 						<div class="col-lg-12">
 							<div class="form-group">
@@ -113,3 +149,21 @@
 	</div>
 </div>
 @endsection
+
+@if($accountFeeDue > 0)
+@section('js-script')
+<script>
+(function ($) {
+	var full = @json(decimalPlace($disbursedAmount, currency($loan->currency->name)));
+	var less = @json(decimalPlace($disbursedAmount - $accountFeeDue, currency($loan->currency->name)));
+	function refresh() {
+		var deduct = $('#account_fee_deduct').is(':checked');
+		$('#account_fee_row').toggleClass('d-none', !deduct);
+		$('#payout_amount').text(deduct ? less : full);
+	}
+	$(document).on('change', 'input[name=account_fee_method]', refresh);
+	refresh();
+})(jQuery);
+</script>
+@endsection
+@endif

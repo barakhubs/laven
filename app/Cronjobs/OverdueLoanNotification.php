@@ -19,6 +19,8 @@ class OverdueLoanNotification {
             ->where('overdue_notification', null)
             // On a grace period: no reminder until it ends.
             ->notOnGrace($date)
+            // Written off: no reminders (recovery is handled by staff).
+            ->notWrittenOff()
             ->groupBy('loan_id')
             ->limit(5)
             ->get();

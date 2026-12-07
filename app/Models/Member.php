@@ -30,6 +30,11 @@ class Member extends Model {
         return \Carbon\Carbon::parse($value)->format("$date_format $time_format");
     }
 
+    /** One-time account creation fee, once paid (see AccountFeeService). */
+    public function accountFee() {
+        return $this->hasOne(AccountFee::class, 'member_id');
+    }
+
     public function getNameAttribute() {
         return $this->first_name . ' ' . $this->last_name;
     }

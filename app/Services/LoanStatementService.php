@@ -27,7 +27,7 @@ class LoanStatementService
         $today    = date('Y-m-d');
         $sections = [];
 
-        foreach ($loans->whereIn('status', [1, 2])->sortByDesc('id') as $loan) {
+        foreach ($loans->whereIn('status', [1, 2, Loan::WRITTEN_OFF])->sortByDesc('id') as $loan) {
             $loan->loadMissing(['currency', 'loan_product']);
             $cur = currency($loan->currency->name);
 
@@ -85,7 +85,7 @@ class LoanStatementService
             $next        = null;
             $daysOverdue = 0;
             $savings     = null;
-            if ($loan->status == 1) {
+            if (in_array((int) $loan->status, [1, Loan::WRITTEN_OFF])) {
                 $arrears     = LoanRepaymentService::arrears($loan, $today);
                 $owed        = $arrears['owed'];
                 $overdue     = $arrears['overdue'];

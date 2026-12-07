@@ -42,7 +42,7 @@ class LoanController extends ApiController
             ->where('borrower_id', $member->id);
 
         $statusFilter = $request->get('status');
-        if ($statusFilter === 'active')  $query->where('status', 1);
+        if ($statusFilter === 'active')  $query->whereIn('status', [1, Loan::WRITTEN_OFF]);
         elseif ($statusFilter === 'pending') $query->where('status', 0);
         elseif ($statusFilter === 'closed')  $query->where('status', 2);
 
@@ -123,7 +123,25 @@ class LoanController extends ApiController
                 'penalty_carried'  => (float) $r->penalty_carried,
                 // Each payment into this installment and its penalty / interest / principal split.
                 'payments'         => $paidInto[$r->id] ?? [],
+                'projected'        => false,
             ]);
+
+        // Installments are only saved on approval; until then send what approval
+        // will create, flagged as projected (negative ids, nothing paid or owed).
+        if ($loan->status == 0 && $schedule->isEmpty() && $loan->loan_product) {
+            $schedule = collect($loan->calculateSchedule()['repayments'])->values()
+                ->map(fn ($row, $i) => [
+                    'id'               => -($i + 1),
+                    'repayment_date'   => \Carbon\Carbon::parse($row['date'])->format(get_date_format()),
+                    'principal_amount' => round((float) $row['principal_amount'], 2),
+                    'interest_amount'  => round((float) $row['interest'], 2),
+                    'total_amount'     => round((float) $row['amount_to_pay'], 2),
+                    'paid_amount'      => round((float) $row['penalty'], 2),
+                    'status'           => 0,
+                    'payments'         => [],
+                    'projected'        => true,
+                ]);
+        }
 
         $product = $loan->loan_product;
         $periods = [
@@ -175,7 +193,7 @@ class LoanController extends ApiController
         $loan = Loan::with('currency')
             ->where('id', $id)
             ->where('borrower_id', $member->id)
-            ->where('status', 1)
+            ->whereIn('status', [1, Loan::WRITTEN_OFF])
             ->first();
 
         if (!$loan) {
@@ -260,7 +278,7 @@ class LoanController extends ApiController
             return $this->error('Loan not found.', 'NOT_FOUND', [], 404);
         }
 
-        if ($loan->status != 1) {
+        if (! in_array((int) $loan->status, [1, Loan::WRITTEN_OFF])) {
             return $this->error('Only active loans can be repaid.', 'LOAN_NOT_ACTIVE', [], 422);
         }
 
@@ -375,7 +393,8 @@ class LoanController extends ApiController
 
     private function formatLoan(Loan $loan): array
     {
-        $statusMap = [0 => 'Pending', 1 => 'Active', 2 => 'Closed', 3 => 'Rejected'];
+        // Written off is shown to the client as Active: they still owe it.
+        $statusMap = [0 => 'Pending', 1 => 'Active', 2 => 'Closed', 3 => 'Rejected', Loan::WRITTEN_OFF => 'Active'];
 
         return [
             'id'                => $loan->id,

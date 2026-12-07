@@ -71,6 +71,7 @@ class DashboardController extends Controller
             ->forCurrentLoanDomain()
             ->whereRaw("repayment_date < '$date'")
             ->where('status', 0)
+            ->notWrittenOff()
             ->groupBy('loan_id')
             ->get();
 
@@ -91,11 +92,11 @@ class DashboardController extends Controller
         $data['pending_loans_count'] = Loan::where('status', 0)->count();
 
         $data['overall_disbursed'] = Loan::where('currency_id', $baseCurrencyId)
-            ->whereIn('status', [1, 2])
+            ->whereIn('status', [1, 2, Loan::WRITTEN_OFF])
             ->sum('applied_amount');
 
         $data['monthly_disbursed'] = Loan::where('currency_id', $baseCurrencyId)
-            ->whereIn('status', [1, 2])
+            ->whereIn('status', [1, 2, Loan::WRITTEN_OFF])
             ->whereBetween('release_date', [$monthStart, $monthEnd])
             ->sum('applied_amount');
 
@@ -114,6 +115,7 @@ class DashboardController extends Controller
             $q->where('currency_id', $baseCurrencyId);
         })
             ->where('status', 0)
+            ->notWrittenOff()
             ->where('repayment_date', '<', $date)
             ->sum(DB::raw(LoanRepayment::amountDueSql()));
 
@@ -121,6 +123,7 @@ class DashboardController extends Controller
             $q->where('currency_id', $baseCurrencyId);
         })
             ->where('status', 0)
+            ->notWrittenOff()
             ->where('repayment_date', '>=', $monthStart)
             ->where('repayment_date', '<', $date)
             ->sum(DB::raw(LoanRepayment::amountDueSql()));
@@ -129,6 +132,7 @@ class DashboardController extends Controller
             $q->where('currency_id', $baseCurrencyId);
         })
             ->where('status', 0)
+            ->notWrittenOff()
             ->where('repayment_date', '>=', $date)
             ->sum(DB::raw(LoanRepayment::amountDueSql()));
 
@@ -251,7 +255,7 @@ class DashboardController extends Controller
                 ->first();
 
             $releasedAmt = Loan::where('currency_id', $currency_id)
-                ->whereIn('status', [1, 2])
+                ->whereIn('status', [1, 2, Loan::WRITTEN_OFF])
                 ->whereBetween('release_date', [$start->toDateString(), $end->toDateString()])
                 ->sum('applied_amount');
 

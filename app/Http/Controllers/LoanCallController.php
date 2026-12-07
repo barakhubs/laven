@@ -152,7 +152,7 @@ class LoanCallController extends Controller
 
     private function activeLoans(Member $member)
     {
-        return Loan::withoutGlobalScopes()->with('currency')->where('borrower_id', $member->id)->where('status', 1)->orderBy('id')->get();
+        return Loan::withoutGlobalScopes()->with('currency')->where('borrower_id', $member->id)->whereIn('status', [1, Loan::WRITTEN_OFF])->orderBy('id')->get();
     }
 
     private function reply(Request $request, string $result, $message)

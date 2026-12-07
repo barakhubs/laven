@@ -3,6 +3,7 @@ namespace Tests\Feature;
 
 use App\Models\{Loan, LoanRepayment, User};
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class PendingLoanScheduleTest extends TestCase
@@ -31,8 +32,20 @@ class PendingLoanScheduleTest extends TestCase
             ->assertSee(\Carbon\Carbon::parse($first['date'])->format(get_date_format()))
             ->assertSee(decimalPlace($first['amount_to_pay'], currency($loan->currency->name)), false);
 
+        // The app gets the same rows, flagged as projected.
+        $this->withoutMiddleware([\App\Http\Middleware\EnforceAppVersion::class]);
+        Sanctum::actingAs($admin);
+        $api = collect($this->getJson("/api/v1/loans/{$loan->id}", ['X-Client-Id' => $loan->borrower_id])->assertOk()->json('data.schedule'));
+        $this->assertCount(count($projected), $api);
+        $this->assertTrue($api->every(fn ($row) => $row['projected'] === true && $row['id'] < 0 && $row['status'] === 0 && $row['payments'] === []));
+        $this->assertSame(\Carbon\Carbon::parse($first['date'])->format(get_date_format()), $api[0]['repayment_date']);
+        $this->assertEqualsWithDelta($first['amount_to_pay'], $api[0]['total_amount'], 0.01);
+        $this->assertEqualsWithDelta($first['principal_amount'], $api[0]['principal_amount'], 0.01);
+        $this->assertEqualsWithDelta($first['interest'], $api[0]['interest_amount'], 0.01);
+
         // Approval saves exactly those installments.
-        $this->post("/admin/loans/approve/{$loan->id}", ['account_id' => 'cash'])->assertRedirect();
+        $this->actingAs($admin);
+        $this->post("/admin/loans/approve/{$loan->id}", ['account_id' => 'cash', 'account_fee_method' => 'cash'])->assertRedirect();
         $saved = LoanRepayment::withoutGlobalScopes()->where('loan_id', $loan->id)->orderBy('id')->get();
         $this->assertCount(count($projected), $saved);
         foreach ($projected as $i => $row) {
@@ -42,5 +55,10 @@ class PendingLoanScheduleTest extends TestCase
         }
 
         $this->get("/admin/loans/{$loan->id}?tab=schedule")->assertOk()->assertDontSee('Projected schedule');
+
+        Sanctum::actingAs($admin);
+        $api = collect($this->getJson("/api/v1/loans/{$loan->id}", ['X-Client-Id' => $loan->borrower_id])->assertOk()->json('data.schedule'));
+        $this->assertSame($saved->pluck('id')->all(), $api->pluck('id')->all());
+        $this->assertTrue($api->every(fn ($row) => $row['projected'] === false));
     }
 }

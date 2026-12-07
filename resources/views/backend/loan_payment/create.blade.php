@@ -24,8 +24,8 @@
 								<label class="control-label">{{ _lang('Loan ID') }}</label>						
 								<select class="form-control auto-select select2" data-selected="{{ old('loan_id', $selected_loan_id ?? '') }}" id="loan_id" name="loan_id" required>
 									<option value="">{{ _lang('Select One') }}</option>
-									@foreach(\App\Models\Loan::with(['currency', 'borrower'])->where('status',1)->get() as $loan)
-										<option value="{{ $loan->id }}" data-search="{{ member_search_text($loan->borrower) }}" data-user-id="{{ $loan->borrower_id }}" data-currency="{{ $loan->currency->name }}" data-total-due="{{ $loan->remaining_balance }}">{{ $loan->loan_id }} ({{ $loan->borrower->name }}) ({{ _lang('Total Due').' '.decimalPlace($loan->remaining_balance, currency($loan->currency->name)) }})</option>
+									@foreach(\App\Models\Loan::with(['currency', 'borrower'])->whereIn('status', [1, \App\Models\Loan::WRITTEN_OFF])->get() as $loan)
+										<option value="{{ $loan->id }}" data-search="{{ member_search_text($loan->borrower) }}" data-user-id="{{ $loan->borrower_id }}" data-currency="{{ $loan->currency->name }}" data-total-due="{{ $loan->remaining_balance }}">{{ $loan->loan_id }} ({{ $loan->borrower->name }}) ({{ _lang('Total Due').' '.decimalPlace($loan->remaining_balance, currency($loan->currency->name)) }})@if($loan->status == \App\Models\Loan::WRITTEN_OFF) [{{ _lang('Written off: recovery') }}]@endif</option>
 									@endforeach
 								</select>
 							</div>
@@ -275,9 +275,18 @@ $(function() {
 				+ '<td>' + (line.closes ? '<span class="badge badge-success">{{ _lang('Cleared') }}</span>' : '<span class="badge badge-warning">{{ _lang('Still owes') }}</span>') + '</td></tr>';
 		});
 
-		var warning = plan.unallocated > 0
-			? '<div class="alert alert-danger mb-2">' + money(plan.unallocated) + ' {{ _lang('more than the loan still owes. Reduce the amount.') }}</div>'
-			: '';
+		// More than the loan owes: it is still taken, the loan clears and the extra stays with the client.
+		var warning = '';
+		if (plan.unallocated > 0) {
+			var extra = money(plan.unallocated) + ' {{ _lang('more than the loan still owes.') }} ';
+			if ($("#account_id").val() != 'cash') {
+				warning = '<div class="alert alert-warning mb-2">' + extra + '{{ _lang('The loan will be cleared and only what it owes is taken from the account; the rest stays there.') }}</div>';
+			} else if (plan.extra_account) {
+				warning = '<div class="alert alert-warning mb-2">' + extra + '{{ _lang('The loan will be cleared and the extra added to the client\'s savings account') }} ' + $('<div>').text(plan.extra_account).html() + '.</div>';
+			} else {
+				warning = '<div class="alert alert-danger mb-2">' + extra + '{{ _lang('The client has no savings account in this currency to keep the extra. Reduce the amount.') }}</div>';
+			}
+		}
 		if (plan.interest_error) {
 			warning += '<div class="alert alert-danger mb-2">' + $('<div>').text(plan.interest_error).html() + '</div>';
 		}
@@ -365,7 +374,7 @@ $(function() {
 	});
 
 	$(document).on('input change', '#total_amount, #late_penalties, #interest_charge', refreshSoon);
-	$(document).on('change', '#start_penalties_now', refreshSoon);
+	$(document).on('change', '#start_penalties_now, #account_id', refreshSoon);
 	$(document).on('input change', '#late_penalties, #interest_charge', updatePayoffHint);
 
 	// Opened with ?loan_id= (e.g. from a loan's details page) or after a

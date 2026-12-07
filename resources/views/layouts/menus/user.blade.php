@@ -57,6 +57,7 @@ $permissions = permission_list();
 
 		@if (in_array('loans.filter',$permissions))
 		<li class="nav-item"><a class="nav-link" href="{{ route('loans.filter', 'active') }}">{{ _lang('Active Loans') }}</a></li>
+		<li class="nav-item"><a class="nav-link" href="{{ route('loans.filter', 'written_off') }}">{{ _lang('Written Off Loans') }}</a></li>
 		@endif
 
 		@if (in_array('loans.admin_calculator',$permissions))

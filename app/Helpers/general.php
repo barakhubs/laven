@@ -874,6 +874,7 @@ if (! function_exists('request_count')) {
             $endDate            = Carbon::today()->addDays(7);
             $notification_count = \App\Models\LoanRepayment::whereBetween('repayment_date', [$startDate, $endDate])
                 ->where('status', 0)
+                ->notWrittenOff()
                 ->count();
         }
 
@@ -1080,7 +1081,7 @@ if (! function_exists('get_account_details')) {
         FROM transactions WHERE dr_cr = 'cr' AND status = 2 AND savings_account_id = savings_accounts.id) -
         (SELECT COALESCE(SUM(amount),0) FROM transactions WHERE dr_cr = 'dr'
         AND status != 1 AND savings_account_id = savings_accounts.id)) as balance"), DB::raw("(SELECT COALESCE(SUM(guarantors.amount),0)
-        FROM guarantors JOIN loans ON loans.id=guarantors.loan_id WHERE (loans.status = 0 OR loans.status = 1)
+        FROM guarantors JOIN loans ON loans.id=guarantors.loan_id WHERE loans.status IN (0, 1, 4)
         AND guarantors.savings_account_id=savings_accounts.id) as blocked_amount"))
             ->with(['member', 'savings_type', 'savings_type.currency'])
             ->where('savings_accounts.member_id', $member_id)
@@ -1100,7 +1101,7 @@ if (! function_exists('get_account_balance')) {
     function get_account_balance($account_id, $member_id)
     {
         $blockedAmount = App\Models\Guarantor::join('loans', 'loans.id', 'guarantors.loan_id')
-            ->whereIn('loans.status', [0, 1])
+            ->whereIn('loans.status', [0, 1, \App\Models\Loan::WRITTEN_OFF])
             ->where('guarantors.member_id', $member_id)
             ->where('guarantors.savings_account_id', $account_id)
             ->sum('guarantors.amount');
@@ -1134,7 +1135,7 @@ if (! function_exists('get_blocked_balance')) {
     {
 
         $blockedAmount = App\Models\Guarantor::join('loans', 'loans.id', 'guarantors.loan_id')
-            ->whereIn('loans.status', [0, 1])
+            ->whereIn('loans.status', [0, 1, \App\Models\Loan::WRITTEN_OFF])
             ->where('guarantors.member_id', $member_id)
             ->where('guarantors.savings_account_id', $account_id)
             ->sum('guarantors.amount');

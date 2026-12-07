@@ -266,6 +266,16 @@ class LoanRepayment extends Model {
     }
 
     /**
+     * Installments of loans that aren't written off: due lists, reminders,
+     * overdue totals and officers' arrears leave those out (the client
+     * still owes them; see the Written-Off Loans report).
+     */
+    public function scopeNotWrittenOff(Builder $query)
+    {
+        return $query->whereNotIn($query->qualifyColumn('loan_id'), Loan::withoutGlobalScopes()->select('id')->where('status', Loan::WRITTEN_OFF));
+    }
+
+    /**
      * Installments not on a grace period on $date (overdue reminders and the
      * collections list leave those out; they still count as unpaid).
      */

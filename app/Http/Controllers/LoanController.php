@@ -42,6 +42,8 @@ class LoanController extends Controller {
             $status = 0;
         } else if ($status == 'active') {
             $status = 1;
+        } else if ($status == 'written_off') {
+            $status = Loan::WRITTEN_OFF;
         }
         return view('backend.loan.list', compact('status'));
     }
@@ -85,15 +87,8 @@ class LoanController extends Controller {
                 return decimalPlace($loan->applied_amount, currency($loan->currency->name));
             })
             ->editColumn('status', function ($loan) {
-                if ($loan->status == 0) {
-                    return show_status(_lang('Pending'), 'warning');
-                } else if ($loan->status == 1) {
-                    return show_status(_lang('Approved'), 'success');
-                } elseif ($loan->status == 2) {
-                    return show_status(_lang('Completed'), 'info');
-                } elseif ($loan->status == 3) {
-                    return show_status(_lang('Cancelled'), 'danger');
-                }
+                [$text, $color] = Loan::statusLabel($loan->status);
+                return show_status($text, $color);
             })
             ->filterColumn('borrower.first_name', function ($query, $keyword) {
                 $query->whereHas('borrower', fn ($query) => $query->withoutGlobalScope('status')->search($keyword));
@@ -375,6 +370,7 @@ class LoanController extends Controller {
         $canGrace = $loan->status == 1 && auth()->user()->isSuperAdmin();
 
         $reschedules = \App\Models\LoanReschedule::with('created_by')->where('loan_id', $loan->id)->orderByDesc('id')->get();
+        $writeOffs   = \App\Models\LoanWriteOff::with(['created_by', 'reversed_by_user'])->where('loan_id', $loan->id)->orderByDesc('id')->get();
 
         // "Verify figures" on the Repayments tab. A fault in the checker must
         // never stop the loan page from opening.
@@ -390,7 +386,7 @@ class LoanController extends Controller {
         // Every call to this client (this loan's and any others).
         $calls = \App\Models\LoanCall::with(['created_by', 'loan.currency'])->where('member_id', $loan->borrower_id)->orderByDesc('id')->get();
 
-        return view('backend.loan.view', compact('loan', 'loancollaterals', 'repayments', 'payments', 'guarantors', 'customFields', 'reserve', 'reserveCoverage', 'graces', 'canGrace', 'paidInto', 'projected', 'verification', 'calls', 'reschedules'));
+        return view('backend.loan.view', compact('loan', 'loancollaterals', 'repayments', 'payments', 'guarantors', 'customFields', 'reserve', 'reserveCoverage', 'graces', 'canGrace', 'paidInto', 'projected', 'verification', 'calls', 'reschedules', 'writeOffs'));
 
     }
 
@@ -637,8 +633,10 @@ class LoanController extends Controller {
             $fees            = \App\Services\LoanFeeService::calculate($loan);
             $reserveAmount   = \App\Services\LoanReserveService::target($loan);
             $disbursedAmount = round($loan->applied_amount - $reserveAmount - $fees['total'], 2);
+            $accountFeeDue   = \App\Services\AccountFeeService::dueOnApproval($loan);
+            $accountFeePaid  = \App\Services\AccountFeeService::paid($loan->borrower_id);
 
-            return view('backend.loan.approve', compact('loan', 'accounts', 'alert_col', 'fees', 'reserveAmount', 'disbursedAmount'));
+            return view('backend.loan.approve', compact('loan', 'accounts', 'alert_col', 'fees', 'reserveAmount', 'disbursedAmount', 'accountFeeDue', 'accountFeePaid'));
         }
 
         DB::beginTransaction();
@@ -660,6 +658,23 @@ class LoanController extends Controller {
         $savingsAmount   = \App\Services\LoanReserveService::target($loan);
         $disbursedAmount = round($loan->applied_amount - $savingsAmount - $fees['total'], 2);
 
+        // One-time account creation fee: a borrower who hasn't paid it pays
+        // it now, in cash or taken from this payout (AccountFeeService).
+        $accountFeeDue    = \App\Services\AccountFeeService::dueOnApproval($loan);
+        $accountFeeMethod = null;
+        $accountFeeHeld   = 0;
+        if ($accountFeeDue > 0) {
+            $accountFeeMethod = $request->account_fee_method;
+            if (! in_array($accountFeeMethod, ['cash', 'deduct'], true)) {
+                DB::rollBack();
+                return back()->with('error', _lang('This client has not paid the account creation fee. Choose whether it is paid in cash or deducted from the payout.'));
+            }
+            if ($accountFeeMethod == 'deduct') {
+                $accountFeeHeld   = $accountFeeDue;
+                $disbursedAmount  = round($disbursedAmount - $accountFeeHeld, 2);
+            }
+        }
+
         if ($disbursedAmount <= 0) {
             DB::rollBack();
             return back()->with('error', _lang('Loan fees and the 30% reserve leave nothing to disburse. Check the loan product fee settings.'));
@@ -667,6 +682,7 @@ class LoanController extends Controller {
 
         $loan->application_fee  = $fees['application'];
         $loan->processing_fee   = $fees['processing'];
+        $loan->account_fee      = $accountFeeHeld;
         $loan->status           = 1;
         $loan->approved_date    = date('Y-m-d');
         $loan->approved_user_id = Auth::id();
@@ -709,12 +725,26 @@ class LoanController extends Controller {
             $transaction->type               = 'Loan';
             $transaction->method             = 'Manual';
             $transaction->status             = 2;
-            $transaction->description        = $fees['total'] > 0
-                ? 'Loan approved and disbursed (less ' . decimalPlace($fees['total']) . ' application & processing fees)'
+            $withheld = array_filter([
+                $fees['total'] > 0 ? decimalPlace($fees['total']) . ' application & processing fees' : null,
+                $accountFeeHeld > 0 ? decimalPlace($accountFeeHeld) . ' account creation fee' : null,
+            ]);
+            $transaction->description        = $withheld
+                ? 'Loan approved and disbursed (less ' . implode(' and ', $withheld) . ')'
                 : 'Loan approved and disbursed';
             $transaction->created_user_id    = auth()->id();
             $transaction->loan_id            = $loan->id;
             $transaction->save();
+        }
+
+        if ($accountFeeMethod) {
+            \App\Services\AccountFeeService::record(
+                $loan->borrower_id,
+                $accountFeeDue,
+                $accountFeeMethod == 'deduct' ? \App\Models\AccountFee::DEDUCTED : \App\Models\AccountFee::CASH,
+                now(),
+                $loan->id
+            );
         }
 
         // Products without the reserve (e.g. YKN) pay out the full amount.
@@ -931,6 +961,7 @@ class LoanController extends Controller {
         $loanRepayments = LoanRepayment::with('loan')
             ->whereBetween('repayment_date', [$startDate, $endDate])
             ->where('status', 0)
+            ->notWrittenOff()
             ->orderBy('repayment_date')
             ->orderBy('id')
             ->get();
@@ -987,6 +1018,7 @@ class LoanController extends Controller {
         ])
         ->whereBetween('repayment_date', [$startDate->toDateString(), $endDate->toDateString()])
         ->where('status', 0)
+        ->notWrittenOff()
         ->orderBy('repayment_date', 'asc')
         ->orderBy('id', 'asc')
         ->get()
@@ -1110,11 +1142,23 @@ class LoanController extends Controller {
         $repayments = LoanRepayment::where('loan_id', $loan->id);
         $repayments->delete();
 
+        // Savings deposits of cash overpayments go with their payments, as when one payment is deleted.
+        Transaction::whereIn('id', LoanPayment::where('loan_id', $loan->id)->whereNotNull('overpayment_transaction_id')->pluck('overpayment_transaction_id'))->delete();
+
         $loanpayment = LoanPayment::where('loan_id', $loan->id);
         $loanpayment->delete();
 
         $transaction = Transaction::where('loan_id', $loan->id);
         $transaction->delete();
+
+        // Write-offs and their penalty stop go with the loan.
+        \App\Models\LoanWriteOff::where('loan_id', $loan->id)->delete();
+        \App\Models\LoanPenaltyPause::where('loan_id', $loan->id)->where('type', \App\Models\LoanPenaltyPause::WRITE_OFF)->delete();
+
+        // An account fee withheld from this payout was never really collected
+        // once the payout is gone; one paid in cash at approval still stands.
+        \App\Models\AccountFee::where('loan_id', $loan->id)->where('method', \App\Models\AccountFee::DEDUCTED)->delete();
+        \App\Models\AccountFee::where('loan_id', $loan->id)->update(['loan_id' => null]);
 
         $loan->delete();
 

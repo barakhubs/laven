@@ -16,6 +16,7 @@ class UpcommingLoanNotification {
             ->where('repayment_date', '>=', Carbon::now())
             ->where('status', 0)
             ->where('upcomming_notification', null)
+            ->notWrittenOff()
             ->limit(10)
             ->get();
 

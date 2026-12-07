@@ -153,6 +153,34 @@
                                     <tr><th>{{ _lang('City / State / Zip') }}</th><td>{{ implode(', ', array_filter([$member->city, $member->state, $member->zip])) ?: '-' }}</td></tr>
                                     <tr><th>{{ _lang('Address') }}</th><td>{{ $member->address ?: '-' }}</td></tr>
                                     <tr><th>{{ _lang('Credit Source') }}</th><td>{{ $member->credit_source ?: '-' }}</td></tr>
+                                    @php $accountFee = $member->accountFee; $accountFeeAmount = \App\Services\AccountFeeService::amount(); @endphp
+                                    @if($accountFee || $accountFeeAmount > 0)
+                                    <tr>
+                                        <th>{{ _lang('Account Creation Fee') }}</th>
+                                        <td>
+                                            @if($accountFee)
+                                                <span class="badge badge-success">{{ _lang('Paid') }}</span>
+                                                {{ decimalPlace($accountFee->amount, currency()) }} &middot; {{ $accountFee->paid_on->format(get_date_format()) }} &middot; {{ $accountFee->method_label }}
+                                                @if($accountFee->loan)
+                                                    ({{ $portal ? $accountFee->loan->loan_id : '' }}@unless($portal)<a href="{{ route('loans.show', $accountFee->loan_id) }}">{{ $accountFee->loan->loan_id }}</a>@endunless)
+                                                @endif
+                                                @if(! $portal && $accountFee->method == 'cash' && auth()->user()->isAdmin())
+                                                    <form action="{{ route('account_fees.destroy', $accountFee->id) }}" method="post" class="d-inline">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-xs btn-outline-danger btn-remove ml-1">{{ _lang('Remove') }}</button>
+                                                    </form>
+                                                @endif
+                                            @else
+                                                <span class="badge badge-danger">{{ _lang('Not paid') }}</span>
+                                                {{ decimalPlace($accountFeeAmount, currency()) }}
+                                                @unless($portal)
+                                                    <a href="{{ route('account_fees.create', $member->id) }}" data-title="{{ _lang('Record Account Creation Fee') }}" class="btn btn-xs btn-primary ajax-modal ml-1"><i class="ti-money mr-1"></i>{{ _lang('Record cash payment') }}</a>
+                                                @endunless
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    @endif
                                     <tr><th>{{ _lang('Member Since') }}</th><td>{{ $member->created_at }}</td></tr>
                                     @if(! $customFields->isEmpty())
                                         @php $customFieldsData = json_decode($member->custom_fields, true); @endphp
@@ -371,6 +399,7 @@
                                             @elseif($loan->status == 1) {!! xss_clean(show_status(_lang('Active'), 'success')) !!}
                                             @elseif($loan->status == 2) {!! xss_clean(show_status(_lang('Completed'), 'info')) !!}
                                             @elseif($loan->status == 3) {!! xss_clean(show_status(_lang('Cancelled'), 'danger')) !!}
+                                            @elseif($loan->status == \App\Models\Loan::WRITTEN_OFF) {!! xss_clean(show_status(_lang('Written Off'), 'dark')) !!}
                                             @endif
                                         </td>
                                     </tr>
@@ -445,6 +474,7 @@
                                             @elseif($loan->status == 1) {!! xss_clean(show_status(_lang('Active'), 'success')) !!}
                                             @elseif($loan->status == 2) {!! xss_clean(show_status(_lang('Completed'), 'info')) !!}
                                             @elseif($loan->status == 3) {!! xss_clean(show_status(_lang('Cancelled'), 'danger')) !!}
+                                            @elseif($loan->status == \App\Models\Loan::WRITTEN_OFF) {!! xss_clean(show_status(_lang('Written Off'), 'dark')) !!}
                                             @endif
                                         </td>
                                         <td class="text-center">
@@ -538,7 +568,8 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse($member->documents as $document)
+                                {{-- No empty-state row: a colspan row breaks DataTables (data-table); it shows its own "No Data Found". --}}
+                                @foreach($member->documents as $document)
                                 <tr>
                                     <td>{{ $document->name }}</td>
                                     <td><a target="_blank" href="{{ asset('uploads/documents/'.$document->document) }}"><i class="ti-file mr-1"></i>{{ $document->document }}</a></td>
@@ -558,9 +589,7 @@
                                     </td>
                                     @endunless
                                 </tr>
-                                @empty
-                                <tr><td colspan="{{ $portal ? 3 : 4 }}" class="text-center text-muted py-3">{{ _lang('No documents uploaded yet.') }}</td></tr>
-                                @endforelse
+                                @endforeach
                             </tbody>
                         </table>
                     </div>

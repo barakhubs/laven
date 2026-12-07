@@ -215,6 +215,7 @@ class LoanOfficerController extends Controller
             ->join('members', 'members.id', '=', 'loans.borrower_id')
             ->whereNotNull('members.loan_officer_id')
             ->where('loan_repayments.status', 0)
+            ->where('loans.status', '!=', Loan::WRITTEN_OFF)
             ->whereDate('loan_repayments.repayment_date', '<', now())
             ->select('members.loan_officer_id', DB::raw('sum(' . LoanRepayment::amountDueSql() . ') as total'))
             ->groupBy('members.loan_officer_id')
@@ -402,6 +403,7 @@ class LoanOfficerController extends Controller
         $dueByMember = LoanRepayment::join('loans', 'loans.id', '=', 'loan_repayments.loan_id')
             ->whereIn('loans.borrower_id', $memberIds)
             ->where('loan_repayments.status', 0)
+            ->where('loans.status', '!=', Loan::WRITTEN_OFF)
             ->whereDate('loan_repayments.repayment_date', '<', now())
             ->select('loans.borrower_id as member_id', DB::raw('sum(' . LoanRepayment::amountDueSql() . ') as total'))
             ->groupBy('loans.borrower_id')
@@ -423,7 +425,7 @@ class LoanOfficerController extends Controller
 
         $rows = [];
         foreach ($clients as $client) {
-            $releasedLoans = $client->loans->whereIn('status', [1, 2]);
+            $releasedLoans = $client->loans->whereIn('status', [1, 2, Loan::WRITTEN_OFF]);
             $disbursed = $releasedLoans->sum('applied_amount');
             $recovered    = (float) ($recoveredByMember[$client->id] ?? 0);
             $due          = (float) ($dueByMember[$client->id] ?? 0);
@@ -503,6 +505,7 @@ class LoanOfficerController extends Controller
         $overdueInstallments = LoanRepayment::join('loans', 'loans.id', '=', 'loan_repayments.loan_id')
             ->whereIn('loans.borrower_id', $memberIds)
             ->where('loan_repayments.status', 0)
+            ->where('loans.status', '!=', Loan::WRITTEN_OFF)
             ->whereDate('loan_repayments.repayment_date', '<', now())
             ->count();
 
@@ -511,6 +514,7 @@ class LoanOfficerController extends Controller
             ->join('members', 'members.id', '=', 'loans.borrower_id')
             ->where('members.loan_officer_id', $officer->id)
             ->where('loan_repayments.status', 0)
+            ->where('loans.status', '!=', Loan::WRITTEN_OFF)
             ->whereDate('loan_repayments.repayment_date', '<', now())
             ->select(
                 'members.id',

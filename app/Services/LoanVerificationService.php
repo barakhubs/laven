@@ -348,11 +348,11 @@ class LoanVerificationService
         $check(_lang('Every payment went where the rules send it'), $differs == 0,
             $differs == 0 ? _lang('Oldest installment first: penalty, interest, principal') : $differs . ' ' . _lang('payment(s) split differently — see below'));
 
-        if (in_array((int) $loan->status, [1, 2]) && $repayments->isNotEmpty()) {
+        if (in_array((int) $loan->status, [1, 2, Loan::WRITTEN_OFF]) && $repayments->isNotEmpty()) {
             $open = $repayments->where('status', 0)->count();
             $check(_lang('Loan status matches its installments'),
                 ($loan->status == 2) === ($open == 0),
-                $loan->status == 2 ? _lang('Closed') . ', ' . $open . ' ' . _lang('unpaid installments') : _lang('Active') . ', ' . $open . ' ' . _lang('unpaid installments'));
+                $loan->status == 2 ? _lang('Closed') . ', ' . $open . ' ' . _lang('unpaid installments') : ($loan->status == Loan::WRITTEN_OFF ? _lang('Written off') : _lang('Active')) . ', ' . $open . ' ' . _lang('unpaid installments'));
         }
 
         if ($differs) {

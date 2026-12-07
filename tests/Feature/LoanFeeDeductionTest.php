@@ -37,6 +37,11 @@ class LoanFeeDeductionTest extends TestCase
         $this->actingAs($admin)->get("/admin/loans/approve/{$loan->id}")
             ->assertOk()->assertSee('Less: Application Fee')->assertSee('Less: Processing Fee');
 
+        // Product fees only: this borrower has already paid the one-time account fee.
+        if (! \App\Services\AccountFeeService::paid($loan->borrower_id)) {
+            \App\Services\AccountFeeService::record($loan->borrower_id, 10000, \App\Models\AccountFee::CASH, date('Y-m-d'));
+        }
+
         $revenueBefore = \App\Http\Controllers\ReportController::financialSummaryData(request())['total_revenue'];
 
         $this->actingAs($admin)->post("/admin/loans/approve/{$loan->id}", ['account_id' => $loan->debit_account_id]);

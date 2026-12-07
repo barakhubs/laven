@@ -12,6 +12,7 @@
 						<option value="0">{{ _lang('Pending') }}</option>
 						<option value="1">{{ _lang('Approved') }}</option>
 						<option value="2">{{ _lang('Completed') }}</option>
+						<option value="4">{{ _lang('Written Off') }}</option>
 					</select>
 					<a class="btn btn-primary btn-xs" href="{{ route('loans.create') }}"><i class="ti-plus"></i>&nbsp;{{ _lang('Add New') }}</a>
 				</div>

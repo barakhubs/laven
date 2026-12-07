@@ -89,6 +89,11 @@ class CreditScoreCalculator {
             // Future, not-yet-due schedules are neutral and excluded from totals
         }
 
+        // Written off and not recovered: the worst score there is.
+        if ((int) $loan->status === Loan::WRITTEN_OFF) {
+            $score = 0;
+        }
+
         $score = max(0, min(100, round($score, 2)));
 
         return LoanCreditScore::updateOrCreate(

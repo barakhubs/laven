@@ -337,7 +337,7 @@ class TransactionController extends Controller
 
         if ($transaction->loan_id != null) {
             $loan = Loan::find($transaction->loan_id);
-            if ($loan->status == 1 || $loan->status == 2) {
+            if (in_array((int) $loan->status, [1, 2, Loan::WRITTEN_OFF])) {
                 return back()->with('error', _lang('Sorry, this transaction is associated with a loan !'));
             }
         }

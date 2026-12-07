@@ -204,6 +204,14 @@
 								  	</div>
 								</div>
 
+								<div class="col-md-6">
+								  	<div class="form-group">
+										<label class="control-label">{{ _lang('Account Creation Fee') }}</label>
+										<input type="number" min="0" step="any" class="form-control" name="account_creation_fee" value="{{ get_setting($settings, 'account_creation_fee', 10000) }}">
+										<small class="form-text text-muted">{{ _lang('Paid once by every member before their first loan from now on, in cash or deducted from the payout at approval. 0 turns it off.') }}</small>
+								  	</div>
+								</div>
+
 								<div class="col-md-12 mt-3">
 								  <div class="form-group">
 									<button type="submit" class="btn btn-primary"><i class="ti-check-box"></i>&nbsp;{{ _lang('Save Settings') }}</button>

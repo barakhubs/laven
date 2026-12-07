@@ -422,7 +422,7 @@ class MemberController extends Controller {
 
         $totalLoanApplied   = $loans->sum('applied_amount');
         $totalLoanPaid      = $loans->sum('total_paid');
-        $totalLoanDue       = $loans->where('status', 1)->sum(function ($loan) {
+        $totalLoanDue       = $loans->whereIn('status', [1, \App\Models\Loan::WRITTEN_OFF])->sum(function ($loan) {
             return $loan->remaining_balance;
         });
         $totalInterestPaid  = $loans->flatMap->payments->sum('interest');

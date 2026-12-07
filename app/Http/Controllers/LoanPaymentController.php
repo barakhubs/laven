@@ -226,7 +226,7 @@ class LoanPaymentController extends Controller
 
         // Print the receipt straight away, then come back to the list.
         return redirect()->route('loan_payments.receipt', [$loanpayment->id, 'next' => route('loan_payments.index')])
-            ->with('success', _lang('Loan Payment Made Sucessfully'));
+            ->with('success', trim(_lang('Loan Payment Made Sucessfully') . ' ' . LoanPaymentRecorder::overpaymentMessage($loanpayment)));
     }
 
     /**
@@ -308,6 +308,8 @@ class LoanPaymentController extends Controller
             $plan           = [
                 'lines'           => array_map(fn ($line) => collect($line)->except('repayment')->all(), $result['lines']),
                 'unallocated'     => $result['unallocated'],
+                // Where a cash overpayment would be deposited (null: nowhere, so it's refused).
+                'extra_account'   => $result['unallocated'] > 0 ? \App\Services\LoanPaymentRecorder::overpaymentAccount($loan)?->account_number : null,
                 'waived'          => $result['waived'],
                 'interest_waived' => $result['interest_waived'],
                 'interest_error'  => LoanRepaymentService::interestWaiverError($loan, $result, $asOf),
@@ -346,6 +348,8 @@ class LoanPaymentController extends Controller
         $loanpayment = LoanPayment::forCurrentLoanDomain()->findOrFail($id);
         $loan        = Loan::lockForUpdate()->findOrFail($loanpayment->loan_id);
         $transaction = Transaction::find($loanpayment->transaction_id);
+        // A cash overpayment's deposit on savings goes with the payment.
+        $extraDeposit = $loanpayment->overpayment_transaction_id ? Transaction::find($loanpayment->overpayment_transaction_id) : null;
 
         try {
             LoanRepaymentService::reverse($loan, $loanpayment);
@@ -359,6 +363,7 @@ class LoanPaymentController extends Controller
         if ($transaction) {
             $transaction->delete();
         }
+        $extraDeposit?->delete();
 
         DB::commit();
 

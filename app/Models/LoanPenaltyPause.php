@@ -7,12 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Days (starts_on..ends_on, inclusive) on which the covered installments
  * accrue no late penalty. type 'grace' = granted by staff; 'payment' = the
- * automatic pause after a qualifying payment. See LoanPenaltyPauseService.
+ * automatic pause after a qualifying payment; 'write_off' = from the day
+ * after a loan is written off, open-ended (LoanWriteOffService). See
+ * LoanPenaltyPauseService.
  */
 class LoanPenaltyPause extends Model
 {
-    const GRACE   = 'grace';
-    const PAYMENT = 'payment';
+    const GRACE     = 'grace';
+    const PAYMENT   = 'payment';
+    const WRITE_OFF = 'write_off';
+
+    /** ends_on of a write-off's penalty stop: it has no end. */
+    const OPEN_ENDED = '2999-12-31';
 
     protected $table = 'loan_penalty_pauses';
 

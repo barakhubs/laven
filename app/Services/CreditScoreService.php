@@ -24,6 +24,9 @@ use Carbon\Carbon;
  *   overdue days.
  * - Cancelled/rejected loan applications are ignored entirely - they were
  *   never disbursed, so there's no repayment behaviour to judge.
+ * - A written-off loan is the worst outcome: while one is unrecovered the
+ *   score is the minimum. One recovered in full after a write-off earns no
+ *   completed-loan bonus and costs WRITE_OFF_RECOVERED_PENALTY points.
  *
  * Score is clamped to MIN_SCORE..MAX_SCORE (a familiar 300-850 style range).
  */
@@ -40,6 +43,7 @@ class CreditScoreService
     const OVERDUE_PENALTY_PER_DAY  = 3;   // points lost per day an unpaid installment is overdue
     const OVERDUE_PENALTY_CAP      = 100; // max points lost from a single overdue installment
     const LOAN_COMPLETED_BONUS     = 15;  // points per fully repaid & closed loan
+    const WRITE_OFF_RECOVERED_PENALTY = 150; // points per loan paid in full only after it was written off
 
     const RATING_BANDS = [
         ['min' => 750, 'key' => 'excellent',      'label' => 'Excellent',      'color' => 'success'],
@@ -73,6 +77,8 @@ class CreditScoreService
         $consideredLoans  = 0;
         $lastPaymentDate  = null;
         $breakdown        = [];
+        $writtenOff       = 0; // still written off
+        $recoveredAfterWriteOff = 0;
 
         foreach ($member->loans as $loan) {
             if ((int) $loan->status === 3) {
@@ -80,7 +86,12 @@ class CreditScoreService
             }
 
             $consideredLoans++;
-            if ((int) $loan->status === 2) {
+            $wasWrittenOff = $loan->writeOffs()->whereNull('reversed_at')->where('written_off_on', '<=', $asOf->toDateString())->exists();
+            if ((int) $loan->status === \App\Models\Loan::WRITTEN_OFF && $wasWrittenOff) {
+                $writtenOff++;
+            } elseif ((int) $loan->status === 2 && $wasWrittenOff) {
+                $recoveredAfterWriteOff++;
+            } elseif ((int) $loan->status === 2) {
                 $completedLoans++;
             }
             if ((int) $loan->status === 1) {
@@ -184,6 +195,21 @@ class CreditScoreService
             ];
         }
 
+        if ($recoveredAfterWriteOff > 0) {
+            $score -= $recoveredAfterWriteOff * self::WRITE_OFF_RECOVERED_PENALTY;
+            $breakdown[] = [
+                'loan_id' => null, 'due_date' => null, 'type' => 'written_off_recovered',
+                'days' => $recoveredAfterWriteOff, 'points' => -$recoveredAfterWriteOff * self::WRITE_OFF_RECOVERED_PENALTY,
+            ];
+        }
+        if ($writtenOff > 0) {
+            $breakdown[] = [
+                'loan_id' => null, 'due_date' => null, 'type' => 'written_off',
+                'days' => $writtenOff, 'points' => self::MIN_SCORE - (int) round($score),
+            ];
+            $score = self::MIN_SCORE;
+        }
+
         $score = (int) max(self::MIN_SCORE, min(self::MAX_SCORE, round($score)));
         $rating = self::rating($score);
 
@@ -205,6 +231,7 @@ class CreditScoreService
             'overdue_amount'     => $overdueAmount,
             'worst_overdue_days' => $worstOverdueDays,
             'completed_loans'    => $completedLoans,
+            'written_off_loans'  => $writtenOff,
             'active_loans'       => $activeLoans,
             'considered_loans'   => $consideredLoans,
             'last_payment_date'  => $lastPaymentDate ? $lastPaymentDate->format('Y-m-d') : null,

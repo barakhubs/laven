@@ -41,6 +41,7 @@ $upcomming_repayments = request_count('upcomming_repayments', true);
 			</a>
 		</li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('loans.filter', 'active') }}">{{ _lang('Active Loans') }}</a></li>
+		<li class="nav-item"><a class="nav-link" href="{{ route('loans.filter', 'written_off') }}">{{ _lang('Written Off Loans') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('loans.admin_calculator') }}">{{ _lang('Loan Calculator') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('loan_products.index') }}">{{ _lang('Loan Products') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('custom_fields.index', ['loans']) }}">{{ _lang('Custom Fields') }}</a></li>

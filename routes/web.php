@@ -27,6 +27,7 @@ use App\Http\Controllers\Auth\SocialController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\CustomFieldController;
 use App\Http\Controllers\LoanPaymentController;
+use App\Http\Controllers\LoanWriteOffController;
 use App\Http\Controllers\LoanProductController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\DepositMethodController;
@@ -168,6 +169,12 @@ Route::group(['middleware' => ['install']], function () {
                 Route::post('loans/{id}/grace_periods', [GracePeriodController::class, 'store'])->name('grace_periods.store');
                 Route::post('grace_periods/{id}/end', [GracePeriodController::class, 'end'])->name('grace_periods.end');
 
+                // Loan write-offs: super admins only (write off, reverse, report).
+                Route::get('loans/{id}/write_off', [LoanWriteOffController::class, 'create'])->name('loan_write_offs.create');
+                Route::post('loans/{id}/write_off', [LoanWriteOffController::class, 'store'])->name('loan_write_offs.store');
+                Route::post('loan_write_offs/{id}/reverse', [LoanWriteOffController::class, 'reverse'])->name('loan_write_offs.reverse');
+                Route::get('reports/written_off_loans', [LoanWriteOffController::class, 'report'])->name('reports.written_off_loans');
+
             });
 
             /** Client loan statement: anyone who can view loans or members (checked in the controller). **/
@@ -203,6 +210,11 @@ Route::group(['middleware' => ['install']], function () {
                 Route::post('members/send_email', [MemberController::class, 'send_email'])->name('members.send_email');
                 Route::post('members/send_sms', [MemberController::class, 'send_sms'])->name('members.send_sms');
                 Route::resource('members', MemberController::class)->middleware("demo:PUT|PATCH|DELETE");
+
+                // One-time account creation fee paid in cash
+                Route::get('members/{id}/account_fee/create', [\App\Http\Controllers\AccountFeeController::class, 'create'])->name('account_fees.create');
+                Route::post('members/{id}/account_fee', [\App\Http\Controllers\AccountFeeController::class, 'store'])->name('account_fees.store');
+                Route::delete('account_fees/{id}', [\App\Http\Controllers\AccountFeeController::class, 'destroy'])->name('account_fees.destroy');
 
                 // Phone OTP verification for member registration
                 Route::post("members/phone/send-otp",   [PhoneOtpController::class, "send"])->name("members.phone.send_otp");
@@ -263,7 +275,7 @@ Route::group(['middleware' => ['install']], function () {
                 Route::post('loans/calculator/calculate', [LoanController::class, 'calculate'])->name('loans.calculate');
                 Route::match(['get', 'post'], 'loans/approve/{id}', [LoanController::class, 'approve'])->name('loans.approve');
                 Route::get('loans/reject/{id}', [LoanController::class, 'reject'])->name('loans.reject');
-                Route::get('loans/filter/{status?}', [LoanController::class, 'index'])->name('loans.filter')->where('status', '[A-Za-z]+');
+                Route::get('loans/filter/{status?}', [LoanController::class, 'index'])->name('loans.filter')->where('status', '[A-Za-z_]+');
                 Route::post('loans/{id}/apply_reserve', [LoanController::class, 'apply_reserve'])->name('loans.apply_reserve');
                 Route::match(['get', 'post'], 'loans/{id}/change_repayment_day', [LoanController::class, 'change_repayment_day'])->name('loans.change_repayment_day');
                 Route::match(['get', 'post'], 'loans/{id}/reschedule', [LoanController::class, 'reschedule'])->name('loans.reschedule');

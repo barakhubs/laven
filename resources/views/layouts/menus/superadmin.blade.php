@@ -41,6 +41,7 @@ $upcomming_repayments = request_count('upcomming_repayments', true);
 			</a>
 		</li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('loans.filter', 'active') }}">{{ _lang('Active Loans') }}</a></li>
+		<li class="nav-item"><a class="nav-link" href="{{ route('loans.filter', 'written_off') }}">{{ _lang('Written Off Loans') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('loans.admin_calculator') }}">{{ _lang('Loan Calculator') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('loan_products.index') }}">{{ _lang('Loan Products') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('custom_fields.index', ['loans']) }}">{{ _lang('Custom Fields') }}</a></li>
@@ -146,6 +147,7 @@ $upcomming_repayments = request_count('upcomming_repayments', true);
 		<li class="nav-item"><a class="nav-link" href="{{ route('reports.loan_report') }}">{{ _lang('Loan Report') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('grace_periods.index') }}">{{ _lang('Loans on Grace') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('reports.loan_due_report') }}">{{ _lang('Loan Due Report') }}</a></li>
+		<li class="nav-item"><a class="nav-link" href="{{ route('reports.written_off_loans') }}">{{ _lang('Written-Off Loans') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('reports.credit_score_report') }}">{{ _lang('Credit Score Report') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('reports.loan_repayment_report') }}">{{ _lang('Loan Repayment Report') }}</a></li>
 		<li class="nav-item"><a class="nav-link" href="{{ route('reports.transactions_report') }}">{{ _lang('Transaction Report') }}</a></li>

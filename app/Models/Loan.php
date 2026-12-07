@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 
 class Loan extends Model {
 
+    /** loans.status: 0 pending, 1 active, 2 completed, 3 cancelled, 4 written off. */
+    const WRITTEN_OFF = 4;
+
     /**
      * The table associated with the model.
      *
@@ -193,6 +196,27 @@ class Loan extends Model {
         return $this->hasMany(LoanReschedule::class, 'loan_id');
     }
 
+    public function writeOffs() {
+        return $this->hasMany(LoanWriteOff::class, 'loan_id');
+    }
+
+    /** The write-off in force (not reversed), if any. A fully recovered loan keeps it. */
+    public function activeWriteOff() {
+        return $this->hasOne(LoanWriteOff::class, 'loan_id')->whereNull('reversed_at')->latestOfMany();
+    }
+
+    /** Status label and badge colour, e.g. ['Written Off', 'dark']. */
+    public static function statusLabel($status): array {
+        return match ((int) $status) {
+            0                  => [_lang('Pending'), 'warning'],
+            1                  => [_lang('Approved'), 'success'],
+            2                  => [_lang('Completed'), 'info'],
+            3                  => [_lang('Cancelled'), 'danger'],
+            self::WRITTEN_OFF  => [_lang('Written Off'), 'dark'],
+            default            => [_lang('Unknown'), 'secondary'],
+        };
+    }
+
     public function payments() {
         return $this->hasMany('App\Models\LoanPayment', 'loan_id');
     }
@@ -221,7 +245,8 @@ class Loan extends Model {
     }
 
     /**
-     * Canonical "counts as disbursed" definition — Active or Completed.
+     * Canonical "counts as disbursed" definition — Active, Completed or
+     * Written Off (a written-off loan was still paid out).
      * Use this instead of re-deriving disbursed status independently
      * (previously one report counted any loan with a release_date regardless
      * of status, which could include cancelled loans).
@@ -229,7 +254,7 @@ class Loan extends Model {
     public function scopeDisbursed(Builder $query) {
         // Qualified (loans.status) so it still works when the query joins
         // another table with a status column, e.g. members.
-        return $query->whereIn($query->qualifyColumn('status'), [1, 2]);
+        return $query->whereIn($query->qualifyColumn('status'), [1, 2, self::WRITTEN_OFF]);
     }
 
     public function getFirstPaymentDateAttribute($value) {

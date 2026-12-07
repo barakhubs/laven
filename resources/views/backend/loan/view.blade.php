@@ -5,7 +5,7 @@
       <div class="card">
          <div class="card-header d-sm-flex align-items-center justify-content-between">
             <div class="panel-title">{{ _lang('View Loan Details') }}</div>
-            @if(in_array($loan->status, [1, 2]))
+            @if(in_array($loan->status, [1, 2, \App\Models\Loan::WRITTEN_OFF]))
             <div class="ml-sm-auto mr-1">
                <a class="btn btn-outline-primary btn-xs" href="{{ route('loans.statement', [$loan->borrower_id, 'loan_id' => $loan->id]) }}">
                   <i class="fas fa-file-invoice mr-1"></i>{{ _lang('Statement') }}</a>
@@ -19,8 +19,16 @@
                   <i class="far fa-calendar-alt mr-1"></i>{{ _lang('Change Repayment Day') }}</a>
                <a class="btn btn-outline-warning btn-xs mr-1" href="{{ route('loans.reschedule', $loan->id) }}">
                   <i class="fas fa-random mr-1"></i>{{ _lang('Reschedule Loan') }}</a>
+               <a class="btn btn-outline-danger btn-xs mr-1" href="{{ route('loan_write_offs.create', $loan->id) }}">
+                  <i class="fas fa-file-excel mr-1"></i>{{ _lang('Write Off') }}</a>
                <a class="btn btn-primary btn-xs" href="{{ route('loan_payments.create', ['loan_id' => $loan->id]) }}">
                   <i class="fas fa-hand-holding-usd mr-1"></i>{{ _lang('Add Repayment') }}</a>
+            </div>
+            @endif
+            @if($loan->status == \App\Models\Loan::WRITTEN_OFF && auth()->user()->isSuperAdmin())
+            <div>
+               <a class="btn btn-success btn-xs" href="{{ route('loan_payments.create', ['loan_id' => $loan->id]) }}">
+                  <i class="fas fa-hand-holding-usd mr-1"></i>{{ _lang('Record Recovery') }}</a>
             </div>
             @endif
             @if($loan->status == 0)
@@ -104,6 +112,7 @@
                      </span>
                   </div>
                   @endif
+                  @include('backend.loan.partials.write_offs')
                   <table class="table table-bordered mt-4">
                      <tr>
                         <td>{{ _lang("Loan ID") }}</td>
@@ -124,14 +133,10 @@
                      <tr>
                         <td>{{ _lang("Status") }}</td>
                         <td>
-                           @if($loan->status == 0)
-                           {!! xss_clean(show_status(_lang('Pending'), 'warning')) !!}
-                           @elseif($loan->status == 1)
-                           {!! xss_clean(show_status(_lang('Approved'), 'success')) !!}
-                           @elseif($loan->status == 2)
-                           {!! xss_clean(show_status(_lang('Completed'), 'info')) !!}
-                           @elseif($loan->status == 3)
-                           {!! xss_clean(show_status(_lang('Cancelled'), 'danger')) !!}
+                           @php [$statusText, $statusColor] = \App\Models\Loan::statusLabel($loan->status); @endphp
+                           {!! xss_clean(show_status($statusText, $statusColor)) !!}
+                           @if($loan->status == 2 && $writeOffs->whereNull('reversed_at')->isNotEmpty())
+                           {!! xss_clean(show_status(_lang('Recovered after write-off'), 'light border')) !!}
                            @endif
                         </td>
                      </tr>
@@ -192,12 +197,12 @@
                            @endif
                         </td>
                      </tr>
-                     @if($loan->application_fee > 0 || $loan->processing_fee > 0)
+                     @if($loan->application_fee > 0 || $loan->processing_fee > 0 || $loan->account_fee > 0)
                      <tr>
                         <td>{{ _lang("Fees Withheld from Payout") }}</td>
                         <td>
-                           {{ decimalPlace($loan->application_fee + $loan->processing_fee, currency($loan->currency->name)) }}
-                           <br><small class="text-muted">{{ _lang('Application Fee') }}: {{ decimalPlace($loan->application_fee, currency($loan->currency->name)) }} &middot; {{ _lang('Processing Fee') }}: {{ decimalPlace($loan->processing_fee, currency($loan->currency->name)) }}</small>
+                           {{ decimalPlace($loan->application_fee + $loan->processing_fee + $loan->account_fee, currency($loan->currency->name)) }}
+                           <br><small class="text-muted">{{ _lang('Application Fee') }}: {{ decimalPlace($loan->application_fee, currency($loan->currency->name)) }} &middot; {{ _lang('Processing Fee') }}: {{ decimalPlace($loan->processing_fee, currency($loan->currency->name)) }}@if($loan->account_fee > 0) &middot; {{ _lang('Account Creation Fee') }}: {{ decimalPlace($loan->account_fee, currency($loan->currency->name)) }}@endif</small>
                         </td>
                      </tr>
                      @endif
@@ -439,7 +444,7 @@
                      <h5>{{ _lang('Repayments Schedule') }}</h5>
                      <p>{{ $loan->borrower->name }}, {{ _lang('Loan ID').': '.$loan->loan_id }}</p>
                   </div>
-                  @if($loan->status == 1 && auth()->user()->isSuperAdmin())
+                  @if(in_array($loan->status, [1, \App\Models\Loan::WRITTEN_OFF]) && auth()->user()->isSuperAdmin())
                   <div class="mb-3">
                      <a class="btn btn-primary btn-xs" href="{{ route('loan_payments.create', ['loan_id' => $loan->id]) }}">
                         <i class="fas fa-hand-holding-usd mr-1"></i>{{ _lang('Add Repayment') }}</a>
@@ -695,7 +700,7 @@
                      <tbody>
                         @foreach($payments as $payment)
                         <tr>
-                           <td>{{ $payment->paid_at }}</td>
+                           <td>{{ $payment->paid_at }}@if($payment->write_off_id)<br><span class="badge badge-dark">{{ _lang('Recovery') }}</span>@endif</td>
                            <td class="text-right">
                               {{ decimalPlace($payment['repayment_amount'] - $payment['interest'], currency($loan->currency->name)) }}
                            </td>

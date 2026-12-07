@@ -438,7 +438,8 @@ class LoanController extends Controller
      */
     public function how_to_pay($loan_id)
     {
-        $loan = Loan::where('id', $loan_id)->where('borrower_id', auth()->user()->member->id)->where('status', 1)->first();
+        // Written off still owes: the client can still pay it.
+        $loan = Loan::where('id', $loan_id)->where('borrower_id', auth()->user()->member->id)->whereIn('status', [1, Loan::WRITTEN_OFF])->first();
         if (! $loan) {
             return redirect()->route('loans.my_loans')->with('error', _lang('Loan not found.'));
         }

@@ -49,7 +49,7 @@
                                 <td>
                                     @if($loan->status == 0)
                                         {!! xss_clean(show_status(_lang('Pending'), 'warning')) !!}
-                                    @elseif($loan->status == 1)
+                                    @elseif(in_array($loan->status, [1, \App\Models\Loan::WRITTEN_OFF]))
                                         {!! xss_clean(show_status(_lang('Approved'), 'success')) !!}
                                     @elseif($loan->status == 2)
                                         {!! xss_clean(show_status(_lang('Completed'), 'info')) !!}

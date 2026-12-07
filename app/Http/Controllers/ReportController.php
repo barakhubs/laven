@@ -130,6 +130,7 @@ class ReportController extends Controller
             ->forCurrentLoanDomain()
             ->whereRaw("repayment_date < '$date'")
             ->where('status', 0)
+            ->notWrittenOff()
             ->groupBy('loan_id')
             ->get();
         $data['callStatus'] = \App\Models\LoanCall::statusFor($data['report_data']->map(fn ($r) => $r->loan->borrower_id));
@@ -293,6 +294,12 @@ class ReportController extends Controller
                 ->where('currency_id', $currency_id)
                 ->whereYear('approved_date', (int) $year)->whereMonth('approved_date', (int) $month);
 
+            // One-time account creation fees (cash or taken from a payout), base currency only.
+            $account_fees = \App\Models\AccountFee::selectRaw("'Revenue from Account Creation Fees' as type, sum(amount) as amount")
+                ->whereYear('paid_on', (int) $year)->whereMonth('paid_on', (int) $month)
+                ->when((int) $currency_id !== (int) base_currency_id()
+                    || (app()->bound('loan_domain_scope') && app('loan_domain_scope') === 'emergency'), fn ($q) => $q->whereRaw('1 = 0'));
+
             $data['report_data'] = LoanPayment::selectRaw("'Revenue from Loan' as type, sum(interest + late_penalties) as amount")
                 ->whereYear('loan_payments.paid_at', (int) $year)->whereMonth('loan_payments.paid_at', (int) $month)
                 ->whereHas('loan', function ($query) use ($currency_id) {
@@ -302,6 +309,7 @@ class ReportController extends Controller
                 ->union($maintainaince_fee)
                 ->union($others_fee)
                 ->union($loan_fees)
+                ->union($account_fees)
                 ->get();
 
             $data['year']        = $request->year;
@@ -366,7 +374,7 @@ class ReportController extends Controller
 			WHERE t.loan_id = loans.id AND t.type = 'loan_savings' AND t.dr_cr = 'cr' AND t.status = 2), 0)), 0) as total_cash_disbursement
 		FROM loans
 		JOIN currency ON currency.id = loans.currency_id
-		WHERE loans.disburse_method = 'cash' AND (loans.status = 1 OR loans.status = 2) GROUP BY currency_name");
+		WHERE loans.disburse_method = 'cash' AND loans.status IN (1, 2, 4) GROUP BY currency_name");
 
         foreach ($total_cash_disbursement as $row) {
             $data['total_cash_disbursement'][$row->currency_name] = $row;
@@ -485,7 +493,7 @@ class ReportController extends Controller
         $sort_order   = $request->sort_order ?: 'asc';
 
         $members = Member::whereHas('loans', function ($query) {
-            $query->whereIn('status', [1, 2]);
+            $query->whereIn('status', [1, 2, Loan::WRITTEN_OFF]);
         })
             ->when($member_no, function ($query, $member_no) {
                 return $query->where(function ($query) use ($member_no) {
@@ -633,7 +641,7 @@ class ReportController extends Controller
         ];
 
         $data['total_disbursed'] = (float) Loan::where('currency_id', $baseCurrencyId)
-            ->whereIn('status', [1, 2])
+            ->whereIn('status', [1, 2, Loan::WRITTEN_OFF])
             ->sum('applied_amount');
 
         // ---- Realized cash collected from borrowers (principal + interest + penalty) ----
@@ -724,6 +732,7 @@ class ReportController extends Controller
         })
             ->forCurrentLoanDomain()
             ->where('status', 0)
+            ->notWrittenOff()
             ->selectRaw('COALESCE(SUM(GREATEST(principal_amount - principal_paid, 0)),0) as principal, COALESCE(SUM(GREATEST(interest - interest_paid - interest_waived, 0)),0) as interest, COALESCE(SUM(' . LoanRepayment::amountDueSql() . '),0) as total')
             ->first();
 
@@ -751,6 +760,7 @@ class ReportController extends Controller
         })
             ->forCurrentLoanDomain()
             ->where('status', 0)
+            ->notWrittenOff()
             ->where('repayment_date', '<', $today)
             ->sum(DB::raw(LoanRepayment::amountDueSql()));
 
@@ -770,7 +780,7 @@ class ReportController extends Controller
         if ($branches->count() > 1) {
             $data['branch_performance'] = $branches->map(function ($branch) use ($baseCurrencyId) {
                 $disbursed = Loan::where('currency_id', $baseCurrencyId)
-                    ->whereIn('status', [1, 2])
+                    ->whereIn('status', [1, 2, Loan::WRITTEN_OFF])
                     ->whereHas('borrower', function (Builder $q) use ($branch) {
                         $q->where('branch_id', $branch->id);
                     })
@@ -824,7 +834,8 @@ class ReportController extends Controller
         return (float) Loan::disbursed()
             ->where('currency_id', $currencyId)
             ->when($from && $to, fn ($q) => $q->whereBetween('approved_date', [$from->toDateString(), $to->toDateString()]))
-            ->sum(DB::raw(LoanFeeService::revenueSql()));
+            ->sum(DB::raw(LoanFeeService::revenueSql()))
+            + \App\Services\AccountFeeService::income($currencyId, $from, $to);
     }
 
     /**

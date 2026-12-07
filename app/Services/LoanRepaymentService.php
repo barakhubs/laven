@@ -234,6 +234,10 @@ class LoanRepaymentService
         $loanPayment->repayment_id     = $plan['lines'][0]['repayment_id'];
         $loanPayment->member_id        = $loan->borrower_id;
         $loanPayment->created_user_id  = auth()->id();
+        // Taken on a written-off loan: a recovery.
+        if ($loan->status == Loan::WRITTEN_OFF) {
+            $loanPayment->write_off_id = $loan->activeWriteOff?->id;
+        }
         foreach ($attributes as $key => $value) {
             $loanPayment->$key = $value;
         }
@@ -309,6 +313,11 @@ class LoanRepaymentService
             throw new \InvalidArgumentException(_lang('This payment was made before the loan was rescheduled, so it can no longer be deleted.'));
         }
 
+        // The reserve paid in by a write-off goes only with the write-off.
+        if (\App\Models\LoanWriteOff::active()->where('reserve_payment_id', $loanPayment->id)->exists()) {
+            throw new \InvalidArgumentException(_lang('This is the 30% reserve applied when the loan was written off. Reverse the write-off instead.'));
+        }
+
         foreach ($allocations as $allocation) {
             $repayment = LoanRepayment::withoutGlobalScopes()->lockForUpdate()->find($allocation->loan_repayment_id);
             if (! $repayment) {
@@ -328,7 +337,8 @@ class LoanRepaymentService
 
         $loan->total_paid = round($loan->total_paid - $allocations->sum('principal'), 2);
         if (LoanRepayment::withoutGlobalScopes()->where('loan_id', $loan->id)->where('status', 0)->exists()) {
-            $loan->status = 1;
+            // Owing again: written off still stands if it hasn't been reversed.
+            $loan->status = $loan->activeWriteOff()->exists() ? Loan::WRITTEN_OFF : 1;
         }
         $loan->save();
 

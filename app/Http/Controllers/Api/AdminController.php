@@ -234,6 +234,8 @@ class AdminController extends ApiController
             $plan     = [
                 'lines'           => array_map(fn ($line) => collect($line)->except('repayment')->all(), $result['lines']),
                 'unallocated'     => $result['unallocated'],
+                // Where a cash overpayment would be deposited (null: nowhere, so it's refused).
+                'extra_account'   => $result['unallocated'] > 0 ? \App\Services\LoanPaymentRecorder::overpaymentAccount($loan)?->account_number : null,
                 'waived'          => $result['waived'],
                 'interest_waived' => $result['interest_waived'],
                 'owed_after'      => $result['owed_after'],
@@ -315,6 +317,9 @@ class AdminController extends ApiController
             'total_amount'    => (float) $payment->total_amount,
             'penalty_waived'  => (float) $payment->penalty_waived,
             'interest_waived' => (float) $payment->interest_waived,
+            // More than the loan owed: the extra stayed on / went to the client's savings.
+            'overpayment'         => (float) $payment->overpayment,
+            'overpayment_message' => LoanPaymentRecorder::overpaymentMessage($payment),
             'paid_at'      => $payment->getRawOriginal('paid_at'),
             'penalty_paused_until' => \App\Models\LoanPenaltyPause::where('loan_payment_id', $payment->id)->first()?->ends_on->toDateString(),
         ], 'Repayment recorded.', 201);
