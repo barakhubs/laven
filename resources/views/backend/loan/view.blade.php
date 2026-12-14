@@ -538,15 +538,29 @@
                               <br><small class="text-muted">{{ _lang('Full rate') }}: {{ decimalPlace($repayment['penalty'], currency($loan->currency->name)) }}</small>
                               @endif
                               @php $penaltyOwed = $repayment->penaltyDue(date('Y-m-d')); @endphp
-                              @if($penaltyOwed > 0)
+                              @if($penaltyOwed > 0 && date('Y-m-d') > $repayment->getRawOriginal('repayment_date'))
                               <br><small class="text-danger">{{ _lang('Owed now') }}: {{ decimalPlace($penaltyOwed, currency($loan->currency->name)) }}</small>
+                              @elseif($penaltyOwed > 0)
+                              {{-- Earlier penalty kept by a reschedule: falls due with this installment, not before. --}}
+                              <br><small class="text-muted">{{ _lang('Due with this installment') }}: {{ decimalPlace($penaltyOwed, currency($loan->currency->name)) }}</small>
                               @endif
                               @else
                               {{ decimalPlace($repayment['penalty'], currency($loan->currency->name)) }}/ {{ _lang('Day') }}
+                              @if($repayment->penalty_paid > 0)
+                              <br><small class="text-success">{{ _lang('Penalty paid') }}: {{ decimalPlace($repayment->penalty_paid, currency($loan->currency->name)) }}</small>
+                              @endif
+                              @if($repayment->penalty_moved > 0)
+                              <br><small class="text-danger">{{ _lang('Penalty at reschedule') }}: {{ decimalPlace($repayment->penalty_moved, currency($loan->currency->name)) }}</small>
+                              @endif
                               @endif
                            </td>
                            <td class="text-right">
+                              @if($repayment->is_rescheduled && $repayment->principal_moved > 0)
+                              -
+                              <br><small class="text-muted">{{ _lang('Still owed (new plan)') }}: {{ decimalPlace($repayment->principal_moved, currency($loan->currency->name)) }}</small>
+                              @else
                               {{ decimalPlace($repayment['balance'], currency($loan->currency->name)) }}
+                              @endif
                            </td>
                            @php
                               $owedNow = $repayment['status'] == 0 ? \App\Services\LoanRepaymentService::due($repayment, date('Y-m-d'))['total'] : 0;
@@ -579,8 +593,18 @@
                               @if($repayment->principal_moved + $repayment->interest_moved > 0)
                               <br><small class="text-muted">{{ _lang('Moved to new plan') }}: {{ decimalPlace($repayment->principal_moved + $repayment->interest_moved, currency($loan->currency->name)) }}</small>
                               @endif
+                              @php $closedBy = $reschedules->firstWhere('id', $repayment->closed_by_reschedule_id); @endphp
+                              @if($closedBy && $closedBy->penalty > 0 && $repayment->penalty_moved > 0)
+                              <br><small class="text-muted">{{ _lang('Penalty at reschedule (whole loan)') }}: {{ decimalPlace($closedBy->penalty_kept, currency($loan->currency->name)) }} {{ _lang('kept') }}, {{ decimalPlace($closedBy->penalty_waived, currency($loan->currency->name)) }} {{ _lang('waived') }}</small>
+                              @endif
                               @else
                               {!! xss_clean(show_status(_lang('Paid'),'success')) !!}
+                              @endif
+                              @if($repayment['status'] == 1 && ! $repayment->is_rescheduled && $repayment->cleared_at)
+                              @php $paidLate = \Carbon\Carbon::parse($repayment->getRawOriginal('repayment_date'))->diffInDays(\Carbon\Carbon::parse($repayment->cleared_at), false); @endphp
+                              @if($paidLate > 0)
+                              <br><small class="text-danger">{{ _lang('Paid') }} {{ (int) $paidLate }} {{ $paidLate == 1 ? _lang('day late') : _lang('days late') }}</small>
+                              @endif
                               @endif
                               @if($repayment->penalty_carried > 0)
                               <br><small class="text-muted">{{ _lang('Includes earlier penalty') }}: {{ decimalPlace($repayment->penalty_carried, currency($loan->currency->name)) }}</small>
@@ -618,6 +642,7 @@
                               <td class="text-right">{{ decimalPlace($r->extra_interest, currency($loan->currency->name)) }}</td>
                               <td class="text-nowrap">
                                  {{ _lang('Rescheduled') }} {{ decimalPlace($r->amount, currency($loan->currency->name)) }}
+                                 @if($r->penalty_kept > 0)<br><small class="text-muted">{{ _lang('Penalty kept') }} {{ decimalPlace($r->penalty_kept, currency($loan->currency->name)) }} ({{ _lang('of') }} {{ decimalPlace($r->penalty, currency($loan->currency->name)) }})</small>@endif
                                  @if($r->penalty_waived > 0)<br><small class="text-muted">{{ _lang('Penalty waived') }} {{ decimalPlace($r->penalty_waived, currency($loan->currency->name)) }}</small>@endif
                                  @if($r->interest_waived > 0)<br><small class="text-muted">{{ _lang('Interest waived') }} {{ decimalPlace($r->interest_waived, currency($loan->currency->name)) }}</small>@endif
                               </td>

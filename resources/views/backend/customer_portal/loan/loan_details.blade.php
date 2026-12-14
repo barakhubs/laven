@@ -237,8 +237,10 @@
                                     <br><small class="text-muted">{{ _lang('Full rate') }}: {{ decimalPlace($repayment['penalty'], currency($loan->currency->name)) }}</small>
                                     @endif
                                     @php $penaltyOwed = $repayment->penaltyDue(date('Y-m-d')); @endphp
-                                    @if($penaltyOwed > 0)
+                                    @if($penaltyOwed > 0 && date('Y-m-d') > $repayment->getRawOriginal('repayment_date'))
                                     <br><small class="text-danger">{{ _lang('Owed now') }}: {{ decimalPlace($penaltyOwed, currency($loan->currency->name)) }}</small>
+                                    @elseif($penaltyOwed > 0)
+                                    <br><small class="text-muted">{{ _lang('Due with this installment') }}: {{ decimalPlace($penaltyOwed, currency($loan->currency->name)) }}</small>
                                     @endif
                                     @else
                                     {{ decimalPlace($repayment['penalty'], currency($loan->currency->name)) }}/ {{ _lang('Day') }}
