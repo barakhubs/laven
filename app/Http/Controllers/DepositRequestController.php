@@ -46,7 +46,10 @@ class DepositRequestController extends Controller
                 $query->where('status', $status);
             }, true)
             ->editColumn('member.first_name', function ($deposit_request) {
-                return $deposit_request->member->first_name . ' ' . $deposit_request->member->last_name;
+                return member_link($deposit_request->member);
+            })
+            ->editColumn('account.account_number', function ($request) {
+                return account_link($request->account);
             })
             ->editColumn('amount', function ($deposit_request) {
                 return decimalPlace($deposit_request->amount, currency($deposit_request->account->savings_type->currency->name));
@@ -74,7 +77,7 @@ class DepositRequestController extends Controller
             ->setRowId(function ($deposit_request) {
                 return "row_" . $deposit_request->id;
             })
-            ->rawColumns(['user.name', 'status', 'action'])
+            ->rawColumns(['member.first_name', 'account.account_number', 'user.name', 'status', 'action'])
             ->make(true);
     }
 

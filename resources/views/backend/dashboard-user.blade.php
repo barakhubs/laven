@@ -245,9 +245,9 @@
 
 							@foreach($due_repayments as $repayment)
 							<tr>
-								<td class="pl-4">{{ $repayment->loan->loan_id }}</td>
-								<td>{{ $repayment->loan->borrower->member_no }}</td>
-								<td>{{ $repayment->loan->borrower->name }}</td>
+								<td class="pl-4">{!! loan_link($repayment->loan) !!}</td>
+								<td>{!! member_link($repayment->loan->borrower, $repayment->loan->borrower->member_no) !!}</td>
+								<td>{!! member_link($repayment->loan->borrower, $repayment->loan->borrower->name) !!}</td>
 								<td class="text-nowrap">{{ $repayment->repayment_date }}</td>
 								<td class="text-nowrap">{{ $repayment->total_due_repayment }}</td>
 								<td class="text-nowrap text-right pr-4">{{ decimalPlace($repayment->total_due, currency($repayment->loan->currency->name)) }}</td>
@@ -297,8 +297,8 @@
 							@endphp
 							<tr>
 								<td class="pl-4 text-nowrap">{{ $transaction->trans_date }}</td>
-								<td>{{ $transaction->member->name }}</td>
-								<td>{{ $transaction->account->account_number }}</td>
+								<td>{!! member_link($transaction->member, $transaction->member->name) !!}</td>
+								<td>{!! account_link($transaction->account) !!}</td>
 								<td><span class="text-nowrap {{ $class }}">{{ $symbol.' '.decimalPlace($transaction->amount, currency($transaction->account->savings_type->currency->name)) }}</span></td>
 								<td>{{ strtoupper($transaction->dr_cr) }}</td>
 								<td>{{ ucwords(str_replace('_',' ',$transaction->type)) }}</td>

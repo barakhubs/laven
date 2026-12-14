@@ -135,8 +135,8 @@
                                     <tr><th width="38%">{{ _lang('Member No') }}</th><td><strong>{{ $member->member_no }}</strong></td></tr>
                                     <tr><th>{{ _lang('Full Name') }}</th><td>{{ $member->first_name.' '.$member->last_name }}</td></tr>
                                     <tr><th>{{ _lang('Business Name') }}</th><td>{{ $member->business_name ?: '-' }}</td></tr>
-                                    <tr><th>{{ _lang('Branch') }}</th><td>{{ $member->branch->name }}</td></tr>
-                                    <tr><th>{{ _lang('Loan Officer') }}</th><td>{{ $member->loan_officer->name ?? '-' }}</td></tr>
+                                    <tr><th>{{ _lang('Branch') }}</th><td>{!! record_link('branches.show', $member->branch_id, $member->branch->name) !!}</td></tr>
+                                    <tr><th>{{ _lang('Loan Officer') }}</th><td>{!! user_link($member->loan_officer) ?: '-' !!}</td></tr>
                                     <tr><th>{{ _lang('Email') }}</th><td>{{ $member->email ?: '-' }}</td></tr>
                                     <tr><th>{{ _lang('Mobile') }}</th><td>{{ $member->mobile }}</td></tr>
                                     <tr>
@@ -230,7 +230,7 @@
                                             <div class="d-flex justify-content-between align-items-start">
                                                 <div>
                                                     <p class="mb-0 text-muted" style="font-size:11px;text-transform:uppercase;">{{ $account->savings_type->name }}</p>
-                                                    <h6 class="mb-0 font-weight-bold">{{ $account->account_number }}</h6>
+                                                    <h6 class="mb-0 font-weight-bold">{!! account_link($account) !!}</h6>
                                                     <small class="text-muted">{{ $account->savings_type->currency->name }}</small>
                                                 </div>
                                                 <div class="text-right">
@@ -281,7 +281,7 @@
                                         @foreach($savingsAccounts as $account)
                                         @php $avl = get_account_balance($account->id, $member->id); $blk = get_blocked_balance($account->id, $member->id); $res = get_loan_reserve_balance($account->id, $member->id); $bal = $avl + $blk + $res; @endphp
                                         <tr>
-                                            <td><strong>{{ $account->account_number }}</strong></td>
+                                            <td><strong>{!! account_link($account) !!}</strong></td>
                                             <td>{{ $account->savings_type->name }}</td>
                                             <td>{{ $account->savings_type->currency->name }}</td>
                                             <td class="text-right text-success font-weight-bold">{{ decimalPlace($bal, currency($account->savings_type->currency->name)) }}</td>
@@ -517,7 +517,7 @@
                                 @foreach($portalTransactions as $transaction)
                                 <tr>
                                     <td data-order="{{ $transaction->getRawOriginal('trans_date') }}">{{ $transaction->trans_date }}</td>
-                                    <td>{{ $transaction->account->account_number ?? '-' }}</td>
+                                    <td>{!! account_link($transaction->account) ?: '-' !!}</td>
                                     <td class="text-right">{{ decimalPlace($transaction->amount, currency($transaction->account->savings_type->currency->name ?? '')) }}</td>
                                     <td>{{ strtoupper($transaction->dr_cr) }}</td>
                                     <td>{{ str_replace('_', ' ', $transaction->type) }}</td>

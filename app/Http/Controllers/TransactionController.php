@@ -43,7 +43,10 @@ class TransactionController extends Controller
 
         return Datatables::eloquent($transactions)
             ->editColumn('member.first_name', function ($transactions) {
-                return $transactions->member->first_name . ' ' . $transactions->member->last_name;
+                return member_link($transactions->member);
+            })
+            ->editColumn('account.account_number', function ($transactions) {
+                return account_link($transactions->account);
             })
             ->editColumn('dr_cr', function ($transactions) {
                 return strtoupper($transactions->dr_cr);
@@ -84,7 +87,7 @@ class TransactionController extends Controller
             ->setRowId(function ($transaction) {
                 return "row_" . $transaction->id;
             })
-            ->rawColumns(['action', 'status', 'amount'])
+            ->rawColumns(['member.first_name', 'account.account_number', 'action', 'status', 'amount'])
             ->make(true);
     }
 

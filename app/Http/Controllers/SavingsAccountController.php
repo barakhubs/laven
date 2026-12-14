@@ -38,8 +38,11 @@ class SavingsAccountController extends Controller {
             ->orderBy("savings_accounts.id", "desc");
 
         return Datatables::eloquent($savingsaccounts)
+            ->editColumn('account_number', function ($savingsaccount) {
+                return account_link($savingsaccount, null, 'font-weight-bold');
+            })
             ->editColumn('member.first_name', function ($savingsaccount) {
-                return $savingsaccount->member->first_name . ' ' . $savingsaccount->member->last_name;
+                return member_link($savingsaccount->member);
             })
             ->editColumn('status', function ($savingsaccount) {
                 return status($savingsaccount->status);
@@ -67,7 +70,7 @@ class SavingsAccountController extends Controller {
             ->setRowId(function ($savingsaccount) {
                 return "row_" . $savingsaccount->id;
             })
-            ->rawColumns(['status', 'action'])
+            ->rawColumns(['account_number', 'member.first_name', 'status', 'action'])
             ->make(true);
     }
 

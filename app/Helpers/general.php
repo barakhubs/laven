@@ -195,6 +195,106 @@ if (! function_exists('user_count')) {
     }
 }
 
+if (! function_exists('can_open_route')) {
+    /**
+     * Whether the logged-in staff member may open $route: its superadmin /
+     * admin / permission middleware decide, as they would on a visit.
+     * Cached for the request.
+     */
+    function can_open_route(string $route): bool
+    {
+        static $cache = [];
+        $user = \Auth::user();
+        if (! $user || $user->user_type == 'customer') {
+            return false;
+        }
+        $key = $user->id . '|' . $route;
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+        $definition = \Route::getRoutes()->getByName($route);
+        if (! $definition) {
+            return $cache[$key] = false;
+        }
+        $middleware = $definition->gatherMiddleware();
+        if (in_array('superadmin', $middleware)) {
+            return $cache[$key] = $user->isSuperAdmin();
+        }
+        if (in_array('admin', $middleware)) {
+            return $cache[$key] = $user->isAdmin();
+        }
+        if ($user->isAdmin() || ! in_array('permission', $middleware)) {
+            return $cache[$key] = true;
+        }
+
+        return $cache[$key] = has_permission($route);
+    }
+}
+
+if (! function_exists('record_link')) {
+    /**
+     * $text as a link to $route($id) when the user may open it, otherwise
+     * as plain text. $text is escaped. Print with {!! !!}.
+     */
+    function record_link(string $route, $id, $text, string $class = ''): string
+    {
+        $text = e((string) $text);
+        if ($id === null || $id === '' || $text === '' || ! can_open_route($route)) {
+            return $text;
+        }
+
+        return '<a href="' . route($route, $id) . '"' . ($class ? ' class="' . e($class) . '"' : '') . '>' . $text . '</a>';
+    }
+}
+
+if (! function_exists('member_link')) {
+    /** The client's name, linked to their profile. */
+    function member_link($member, ?string $text = null, string $class = ''): string
+    {
+        if (! $member || ! $member->exists) {
+            return e($text ?? '');
+        }
+
+        return record_link('members.show', $member->id, $text ?? trim($member->first_name . ' ' . $member->last_name), $class);
+    }
+}
+
+if (! function_exists('loan_link')) {
+    /** The loan's ID (e.g. BSN620261008), linked to the loan. */
+    function loan_link($loan, ?string $text = null, string $class = ''): string
+    {
+        if (! $loan || ! $loan->exists) {
+            return e($text ?? '');
+        }
+
+        return record_link('loans.show', $loan->id, $text ?? $loan->loan_id, $class);
+    }
+}
+
+if (! function_exists('account_link')) {
+    /** A savings account's number, linked to the account. */
+    function account_link($account, ?string $text = null, string $class = ''): string
+    {
+        if (! $account || ! $account->exists) {
+            return e($text ?? '');
+        }
+
+        return record_link('savings_accounts.show', $account->id, $text ?? $account->account_number, $class);
+    }
+}
+
+if (! function_exists('user_link')) {
+    /** A staff member's name, linked to their user page (admins only). */
+    function user_link($user, ?string $text = null, string $class = ''): string
+    {
+        if (! $user || ! $user->exists) {
+            return e($text ?? '');
+        }
+
+        return record_link('users.show', $user->id, $text ?? $user->name, $class);
+    }
+}
+
 if (! function_exists('has_permission')) {
     function has_permission($name)
     {

@@ -162,7 +162,7 @@
                         @endphp
                         <tr class="{{ $row->locked ? 'table-secondary call-locked' : ($row->grace ? 'table-info' : ($isOverdue ? 'table-danger' : '')) }}">
 
-                            <td class="align-middle">{{ $member->member_no }}</td>
+                            <td class="align-middle">{!! member_link($member, $member->member_no) !!}</td>
 
                             <td class="align-middle" data-search="{{ member_search_text($member) }}">
                                 <div class="d-flex align-items-center">

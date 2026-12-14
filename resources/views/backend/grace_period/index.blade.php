@@ -31,12 +31,12 @@
 							@forelse($graces as $grace)
 							<tr>
 								<td><a href="{{ route('loans.show', [$grace->loan_id, 'tab' => 'schedule']) }}">{{ $grace->loan->loan_id }}</a></td>
-								<td>{{ $grace->loan->borrower->name ?? '-' }}<br><small class="text-muted">{{ $grace->loan->borrower->member_no ?? '' }}</small></td>
+								<td>{!! member_link($grace->loan->borrower, $grace->loan->borrower->name) ?: '-' !!}<br><small class="text-muted">{{ $grace->loan->borrower->member_no ?? '' }}</small></td>
 								<td>{{ $grace->repayments->map(fn ($r) => $r->repayment_date)->implode(', ') }}</td>
 								<td class="text-nowrap">{{ $grace->starts_on->format(get_date_format()) }}</td>
 								<td class="text-nowrap">{{ $grace->isEmpty() ? '-' : $grace->ends_on->format(get_date_format()) }}</td>
 								<td>{{ $grace->reason }}</td>
-								<td>{{ $grace->created_by->name ?? '-' }}<br><small class="text-muted">{{ $grace->created_at }}</small></td>
+								<td>{!! user_link($grace->created_by) ?: '-' !!}<br><small class="text-muted">{{ $grace->created_at }}</small></td>
 								<td>
 									@if($grace->isActive())
 									{!! xss_clean(show_status(_lang('On grace'), 'info')) !!}

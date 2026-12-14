@@ -120,15 +120,15 @@
                      </tr>
                      <tr>
                         <td>{{ _lang("Loan Type") }}</td>
-                        <td>{{ $loan->loan_product->name }}</td>
+                        <td>{!! record_link('loan_products.edit', $loan->loan_product_id, $loan->loan_product->name) !!}</td>
                      </tr>
                      <tr>
                         <td>{{ _lang("Borrower") }}</td>
-                        <td>{{ $loan->borrower->first_name.' '.$loan->borrower->last_name }}</td>
+                        <td>{!! member_link($loan->borrower) !!}</td>
                      </tr>
                      <tr>
                         <td>{{ _lang("Member No") }}</td>
-                        <td>{{ $loan->borrower->member_no }}</td>
+                        <td>{!! member_link($loan->borrower, $loan->borrower->member_no) !!}</td>
                      </tr>
                      <tr>
                         <td>{{ _lang("Status") }}</td>
@@ -261,7 +261,7 @@
                      @if($loan->disburse_method == 'account')
                      <tr>
                         <td>{{ _lang("Disburse Account Details") }}</td>
-                        <td>{{ $loan->disburseTransaction->account->account_number }} ({{ $loan->disburseTransaction->account->savings_type->name }} - {{ $loan->disburseTransaction->account->savings_type->currency->name }})</td>
+                        <td>{!! account_link($loan->disburseTransaction->account) !!} ({{ $loan->disburseTransaction->account->savings_type->name }} - {{ $loan->disburseTransaction->account->savings_type->currency->name }})</td>
                      </tr>
                      @endif
 
@@ -271,13 +271,13 @@
                      </tr>
                      <tr>
                         <td>{{ _lang("Approved By") }}</td>
-                        <td>{{ $loan->approved_by->name }}</td>
+                        <td>{!! user_link($loan->approved_by) !!}</td>
                      </tr>
                      @endif
 
                      <tr>
                         <td>{{ _lang("Created By") }}</td>
-                        <td>{{ $loan->created_by->name }}</td>
+                        <td>{!! user_link($loan->created_by) !!}</td>
                      </tr>
 
                      <tr>
@@ -325,7 +325,11 @@
                                  @foreach($guarantors as $guarantor)
                                  <tr data-id="row_{{ $guarantor->id }}">
                                     <td>
+                                       @if($guarantor->isExternal())
                                        {{ $guarantor->display_name }}
+                                       @else
+                                       {!! member_link($guarantor->member, $guarantor->display_name) !!}
+                                       @endif
                                        @if($guarantor->isExternal())
                                        <span class="badge badge-warning">{{ _lang('Outside') }}</span>
                                        @else
@@ -341,7 +345,7 @@
                                           @if($guarantor->occupation)<small class="text-muted d-block">{{ _lang('Occupation') }}: {{ $guarantor->occupation }}</small>@endif
                                           @if($guarantor->id_document)<a href="{{ asset('uploads/media/' . $guarantor->id_document) }}" target="_blank"><small>{{ _lang('View ID copy') }}</small></a>@endif
                                        @else
-                                          <small class="text-muted">{{ _lang('Savings blocked on account') }} {{ $guarantor->savingsAccount->account_number }}</small>
+                                          <small class="text-muted">{{ _lang('Savings blocked on account') }} {!! account_link($guarantor->savingsAccount) !!}</small>
                                        @endif
                                     </td>
                                     <td>{{ decimalPlace($guarantor->amount, currency($loan->currency->name)) }}</td>
@@ -647,7 +651,7 @@
                                  @if($r->interest_waived > 0)<br><small class="text-muted">{{ _lang('Interest waived') }} {{ decimalPlace($r->interest_waived, currency($loan->currency->name)) }}</small>@endif
                               </td>
                               <td>{{ $r->reason }}</td>
-                              <td>{{ $r->created_by->name ?? '-' }}</td>
+                              <td>{!! user_link($r->created_by) ?: '-' !!}</td>
                            </tr>
                            @endforeach
                         </tbody>
@@ -682,7 +686,7 @@
                               <td class="text-nowrap">{{ $grace->isEmpty() ? '-' : $grace->ends_on->format(get_date_format()) }}</td>
                               <td>{{ $grace->repayments->map(fn ($r) => $r->repayment_date)->implode(', ') }}</td>
                               <td>{{ $grace->reason }}</td>
-                              <td>{{ $grace->created_by->name ?? '-' }}<br><small class="text-muted">{{ $grace->created_at }}</small></td>
+                              <td>{!! user_link($grace->created_by) ?: '-' !!}<br><small class="text-muted">{{ $grace->created_at }}</small></td>
                               <td class="text-center">
                                  @if($grace->isActive())
                                  {!! xss_clean(show_status(_lang('On grace'), 'info')) !!}
@@ -725,7 +729,7 @@
                      <tbody>
                         @foreach($payments as $payment)
                         <tr>
-                           <td>{{ $payment->paid_at }}@if($payment->write_off_id)<br><span class="badge badge-dark">{{ _lang('Recovery') }}</span>@endif</td>
+                           <td>{!! record_link('loan_payments.show', $payment->id, $payment->paid_at) !!}@if($payment->write_off_id)<br><span class="badge badge-dark">{{ _lang('Recovery') }}</span>@endif</td>
                            <td class="text-right">
                               {{ decimalPlace($payment['repayment_amount'] - $payment['interest'], currency($loan->currency->name)) }}
                            </td>

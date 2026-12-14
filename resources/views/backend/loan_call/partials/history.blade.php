@@ -27,7 +27,7 @@
          @forelse($calls as $call)
          <tr class="{{ ! empty($loanId) && $call->loan_id != $loanId ? 'text-muted' : '' }}">
             <td class="text-nowrap">{{ $call->created_at->format(get_date_format() . ' ' . get_time_format()) }}<br><small class="text-muted">{{ $call->created_at->diffForHumans() }}</small></td>
-            <td>{{ $call->created_by->name ?? '-' }}</td>
+            <td>{!! user_link($call->created_by) ?: '-' !!}</td>
             <td class="text-nowrap">
                @if($call->loan_id)
                <a href="{{ route('loans.show', $call->loan_id) }}">{{ $call->loan->loan_id }}</a>

@@ -1,6 +1,6 @@
 <table class="table table-bordered">
 	<tr><td>{{ _lang('Account Number') }}</td><td>{{ $savingsaccount->account_number }}</td></tr>
-	<tr><td>{{ _lang('Member') }}</td><td>{{ $savingsaccount->member->first_name . ' ' . $savingsaccount->member->last_name }}</td></tr>
+	<tr><td>{{ _lang('Member') }}</td><td>{!! member_link($savingsaccount->member) !!}</td></tr>
 	<tr><td>{{ _lang('Account Type') }}</td><td>{{ $savingsaccount->savings_type->name }}</td></tr>
 	<tr><td>{{ _lang('Account Currency') }}</td><td>{{ $savingsaccount->savings_type->currency->name }}</td></tr>
 	<tr><td>{{ _lang('Status') }}</td><td>{!! xss_clean(status($savingsaccount->status)) !!}</td></tr>
@@ -8,7 +8,7 @@
 	<tr><td>{{ _lang('Loan Guarantee Amount') }}</td><td>{{ decimalPlace(get_blocked_balance($savingsaccount->id, $savingsaccount->member_id), currency($savingsaccount->savings_type->currency->name)) }}</td></tr>
 					<tr><td>{{ _lang('30% Loan Reserve (locked)') }}</td><td>{{ decimalPlace(get_loan_reserve_balance($savingsaccount->id, $savingsaccount->member_id), currency($savingsaccount->savings_type->currency->name)) }}</td></tr>
 	<tr><td>{{ _lang('Description') }}</td><td>{{ $savingsaccount->description }}</td></tr>
-	<tr><td>{{ _lang('Created By') }}</td><td>{{ $savingsaccount->created_by->name }} ({{ $savingsaccount->created_at }})</td></tr>
-	<tr><td>{{ _lang('Updated By') }}</td><td>{{ $savingsaccount->updated_by->name }} ({{ $savingsaccount->updated_at }})</td></tr>
+	<tr><td>{{ _lang('Created By') }}</td><td>{!! user_link($savingsaccount->created_by) !!} ({{ $savingsaccount->created_at }})</td></tr>
+	<tr><td>{{ _lang('Updated By') }}</td><td>{!! user_link($savingsaccount->updated_by) !!} ({{ $savingsaccount->updated_at }})</td></tr>
 </table>
 

@@ -23,11 +23,11 @@
 								</tr>
 								<tr>
 									<td>{{ _lang("Borrower") }}</td>
-									<td>{{ $loan->borrower->first_name.' '.$loan->borrower->last_name }}</td>
+									<td>{!! member_link($loan->borrower) !!}</td>
 								</tr>
 								<tr>
 									<td>{{ _lang("Member No") }}</td>
-									<td>{{ $loan->borrower->member_no }}</td>
+									<td>{!! member_link($loan->borrower, $loan->borrower->member_no) !!}</td>
 								</tr>
 								<tr>
 									<td>{{ _lang("Status") }}</td>

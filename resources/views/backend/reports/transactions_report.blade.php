@@ -108,8 +108,8 @@
 							@endphp
 							<tr>
 								<td>{{ $transaction->created_at }}</td>
-								<td data-search="{{ member_search_text($transaction->member) }}">{{ $transaction->member->name }}</td>
-								<td>{{ $transaction->account->account_number }}</td>
+								<td data-search="{{ member_search_text($transaction->member) }}">{!! member_link($transaction->member, $transaction->member->name) !!}</td>
+								<td>{!! account_link($transaction->account) !!}</td>
 								<td><span class="{{ $class }}">{{ $symbol.' '.decimalPlace($transaction->amount, currency($transaction->account->savings_type->currency->name)) }}</span></td>
 								<td>{{ strtoupper($transaction->dr_cr) }}</td>
 								<td>{{ str_replace('_',' ',$transaction->type) }}</td>

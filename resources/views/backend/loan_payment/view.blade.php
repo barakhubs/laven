@@ -22,11 +22,11 @@
 				<table class="table table-bordered">
 					<tr>
 						<td>{{ _lang('Loan ID') }}</td>
-						<td><a href="{{ route('loans.show', $loanpayment->loan->id) }}" target="_blank">{{ $loanpayment->loan->loan_id }}</a></td>
+						<td>{!! loan_link($loanpayment->loan) !!}</td>
 					</tr>
 					<tr>
 						<td>{{ _lang('Borrower') }}</td>
-						<td>{{ $loanpayment->loan->borrower->name }}</td>
+						<td>{!! member_link($loanpayment->loan->borrower) !!}</td>
 					</tr>
 					@if($loanpayment->transaction_id != NULL)
 						<tr><td>{{ _lang('Transaction') }}</td><td><a target="_blank" href="{{ route('transactions.show', $loanpayment->transaction_id) }}">{{ _lang('View Transaction Details') }}</a></td></tr>

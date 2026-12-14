@@ -11,7 +11,7 @@
 			</div>
 			<div class="card-body">
 				<p>
-					<strong>{{ $loan->loan_id }}</strong> &mdash; {{ $loan->borrower->name }}<br>
+					<strong>{!! loan_link($loan) !!}</strong> &mdash; {!! member_link($loan->borrower, $loan->borrower->name) !!}<br>
 					<small class="text-muted">
 						{{ _lang('Unpaid installments') }}: {{ count($arrears['installments']) }}
 						({{ $arrears['overdue']['count'] }} {{ _lang('overdue') }}).

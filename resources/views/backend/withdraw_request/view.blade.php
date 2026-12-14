@@ -9,8 +9,8 @@
 			</div>
 			<div class="card-body">
                 <table class="table table-bordered">
-                    <tr><td>{{ _lang('Member') }}</td><td>{{ $withdrawRequest->member->first_name.' '.$withdrawRequest->member->last_name }}</td></tr>
-                    <tr><td>{{ _lang('Account Number') }}</td><td>{{ $withdrawRequest->account->account_number }}</td></tr>
+                    <tr><td>{{ _lang('Member') }}</td><td>{!! member_link($withdrawRequest->member) !!}</td></tr>
+                    <tr><td>{{ _lang('Account Number') }}</td><td>{!! account_link($withdrawRequest->account) !!}</td></tr>
                     <tr><td>{{ _lang('Withdraw Method') }}</td><td>{{ $withdrawRequest->method->name }}</td></tr>
                     <tr><td>{{ _lang('Withdraw Amount via').' '.$withdrawRequest->method->name }} ({{ _lang('Including Charge') }})</td><td>{{ decimalPlace($withdrawRequest->converted_amount, currency($withdrawRequest->account->savings_type->currency->name)) }}</td></tr>
                     <tr><td>{{ _lang('Customer Will Receive') }}</td><td>{{ decimalPlace($withdrawRequest->transaction->amount, currency($withdrawRequest->account->savings_type->currency->name)) }}</td></tr>

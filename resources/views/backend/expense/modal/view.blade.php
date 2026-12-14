@@ -13,7 +13,7 @@
 		@endif
 		</td>
 	</tr>
-	<tr><td>{{ _lang('Created By') }}</td><td>{{ $expense->created_by->name }} ({{ $expense->created_at }})</td></tr>
+	<tr><td>{{ _lang('Created By') }}</td><td>{!! user_link($expense->created_by) !!} ({{ $expense->created_at }})</td></tr>
 	<tr><td>{{ _lang('Updated By') }}</td><td>{{ $expense->updated_by->name }} ({{ $expense->updated_at }})</td></tr>
 </table>
 

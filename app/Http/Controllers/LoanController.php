@@ -61,8 +61,14 @@ class LoanController extends Controller {
                     $query->where('status', $request->status);
                 }
             }, true)
+            ->editColumn('loan_id', function ($loan) {
+                return loan_link($loan, null, 'font-weight-bold');
+            })
             ->editColumn('borrower.first_name', function ($loan) {
-                return $loan->borrower->first_name . ' ' . $loan->borrower->last_name;
+                return member_link($loan->borrower);
+            })
+            ->editColumn('borrower.member_no', function ($loan) {
+                return member_link($loan->borrower, $loan->borrower->member_no);
             })
             ->addColumn('duration', function ($loan) {
     if (! $loan->loan_product) {
@@ -117,7 +123,7 @@ class LoanController extends Controller {
                     'name'     => $loan->borrower->name,
                 ])->render();
             })
-            ->rawColumns(['status', 'action', 'last_call'])
+            ->rawColumns(['loan_id', 'borrower.first_name', 'borrower.member_no', 'status', 'action', 'last_call'])
             ->make(true);
     }
 

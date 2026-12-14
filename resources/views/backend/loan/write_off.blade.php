@@ -11,7 +11,7 @@
 			</div>
 			<div class="card-body">
 				<p class="mb-3">
-					<strong>{{ $loan->loan_id }}</strong> &mdash; <a href="{{ route('members.show', $loan->borrower_id) }}">{{ $loan->borrower->name }}</a>
+					<strong>{!! loan_link($loan) !!}</strong> &mdash; {!! member_link($loan->borrower, $loan->borrower->name) !!}
 					<br><small class="text-muted">{{ $loan->loan_product->name }} &middot; {{ _lang('Applied Amount') }} {{ decimalPlace($loan->applied_amount, $cur) }} &middot; {{ _lang('Release Date') }} {{ $loan->release_date }}</small>
 				</p>
 

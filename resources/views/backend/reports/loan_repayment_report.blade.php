@@ -44,7 +44,7 @@
 
                    @if(isset($report_data))
 				   <p>{{ _lang('Loan ID').': '.$report_data->loan_id }}</p>
-				   <p>{{  _lang('Member No').': '.$report_data->borrower->member_no }}, {{  _lang('Borrower').': '.$report_data->borrower->name }}</p>
+				   <p>{{ _lang('Member No') }}: {!! member_link($report_data->borrower, $report_data->borrower->member_no) !!}, {{ _lang('Borrower') }}: {!! member_link($report_data->borrower, $report_data->borrower->name) !!}, {{ _lang('Loan ID') }}: {!! loan_link($report_data) !!}</p>
                    <p>{{ _lang('Applied Amount').': '.decimalPlace($report_data->applied_amount, currency($report_data->currency->name)) }}, {{ _lang('Due Amount').': '.decimalPlace(($report_data->applied_amount - $report_data->total_paid), currency($report_data->currency->name)) }} </p>
 
                    @if($report_data->status == 0)

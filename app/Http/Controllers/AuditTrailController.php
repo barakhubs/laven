@@ -71,12 +71,31 @@ class AuditTrailController extends Controller
             })
             ->editColumn('user_name', function ($log) {
                 $type = $log->user_type ? '<small class="text-muted d-block">' . htmlspecialchars($log->user_type) . '</small>' : '';
-                return '<strong>' . htmlspecialchars($log->user_name ?? 'System') . '</strong>' . $type;
+                $name = $log->user_id && $log->user_type != 'customer'
+                    ? record_link('users.show', $log->user_id, $log->user_name ?? 'System')
+                    : e($log->user_name ?? 'System');
+                return '<strong>' . $name . '</strong>' . $type;
             })
             ->editColumn('record_label', function ($log) {
-                return $log->record_label
-                    ? '<span class="text-dark">' . htmlspecialchars($log->record_label) . '</span>'
-                    : '<span class="text-muted">—</span>';
+                if (! $log->record_label) {
+                    return '<span class="text-muted">—</span>';
+                }
+                // Open the record it's about (not once it's deleted).
+                $routes = [
+                    'Loan'            => 'loans.show',
+                    'Member'          => 'members.show',
+                    'Loan Payment'    => 'loan_payments.show',
+                    'Transaction'     => 'transactions.show',
+                    'Savings Account' => 'savings_accounts.show',
+                    'User'            => 'users.show',
+                    'Branch'          => 'branches.show',
+                ];
+                $route = $routes[$log->module] ?? null;
+                if ($route && $log->record_id && $log->action != 'deleted') {
+                    return record_link($route, $log->record_id, $log->record_label);
+                }
+
+                return '<span class="text-dark">' . e($log->record_label) . '</span>';
             })
             ->editColumn('description', function ($log) {
                 return $log->description

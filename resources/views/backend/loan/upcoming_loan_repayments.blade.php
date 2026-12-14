@@ -27,9 +27,9 @@
                     <tbody>
                     @foreach($loanRepayments as $repayment)
                     <tr>
-                        <td>{{ $repayment->loan->loan_id }}</td>
+                        <td>{!! loan_link($repayment->loan) !!}</td>
                         <td>{{ $repayment->repayment_date }}</td>
-                        <td data-search="{{ member_search_text($repayment->loan->borrower) }}">{{ $repayment->loan->borrower->name }}</td>
+                        <td data-search="{{ member_search_text($repayment->loan->borrower) }}">{!! member_link($repayment->loan->borrower, $repayment->loan->borrower->name) !!}</td>
                         <td class="text-right">
                             {{ decimalPlace($repayment->amount_due, currency($repayment->loan->currency->name)) }}
                         </td>

@@ -92,11 +92,11 @@
 					@if(isset($report_data))
 						@foreach($report_data as $loan)
 							<tr>
-								<td>{{ $loan->loan_id }}</td>
-								<td>{{ $loan->borrower->member_no }}</td>
+								<td>{!! loan_link($loan) !!}</td>
+								<td>{!! member_link($loan->borrower, $loan->borrower->member_no) !!}</td>
 								<td>{{ $loan->created_at }}</td>
 								<td>{{ $loan->loan_product->name }}</td>
-								<td data-search="{{ member_search_text($loan->borrower) }}">{{ $loan->borrower->name }}<br>{{ $loan->borrower->email }}</td>
+								<td data-search="{{ member_search_text($loan->borrower) }}">{!! member_link($loan->borrower, $loan->borrower->name) !!}<br>{{ $loan->borrower->email }}</td>
 								<td class="text-right">{{ decimalPlace($loan->applied_amount, currency($loan->currency->name)) }}</td>
 								<td class="text-right">{{ decimalPlace($loan->remaining_balance_sum ?? 0, currency($loan->currency->name)) }}</td>
 								<td>

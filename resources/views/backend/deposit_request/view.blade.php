@@ -9,8 +9,8 @@
 			</div>
 			<div class="card-body">
                 <table class="table table-bordered">
-                    <tr><td>{{ _lang('Member') }}</td><td>{{ $depositrequest->member->first_name.' '.$depositrequest->member->last_name }}</td></tr>
-                    <tr><td>{{ _lang('Account Number') }}</td><td>{{ $depositrequest->account->account_number }}</td></tr>
+                    <tr><td>{{ _lang('Member') }}</td><td>{!! member_link($depositrequest->member) !!}</td></tr>
+                    <tr><td>{{ _lang('Account Number') }}</td><td>{!! account_link($depositrequest->account) !!}</td></tr>
                     <tr><td>{{ _lang('Deposit Method') }}</td><td>{{ $depositrequest->method->name }}</td></tr>
                     <tr><td>{{ _lang('Deposit Amount via').' '.$depositrequest->method->name }} ({{ _lang('Including Charge') }})</td><td>{{ decimalPlace($depositrequest->converted_amount, currency($depositrequest->method->currency->name)) }}</td></tr>
                     <tr><td>{{ _lang('Deposit to Customer Amount') }}</td><td>{{ decimalPlace($depositrequest->amount, currency($depositrequest->account->savings_type->currency->name)) }}</td></tr>
