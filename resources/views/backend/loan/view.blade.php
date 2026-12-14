@@ -550,7 +550,7 @@
                               <br><small class="text-success">{{ _lang('Penalty paid') }}: {{ decimalPlace($repayment->penalty_paid, currency($loan->currency->name)) }}</small>
                               @endif
                               @if($repayment->penalty_moved > 0)
-                              <br><small class="text-danger">{{ _lang('Penalty at reschedule') }}: {{ decimalPlace($repayment->penalty_moved, currency($loan->currency->name)) }}</small>
+                              <br><small class="text-muted">{{ _lang('Penalty at reschedule') }}: {{ decimalPlace($repayment->penalty_moved, currency($loan->currency->name)) }}</small>
                               @endif
                               @endif
                            </td>
@@ -627,7 +627,7 @@
                               <th class="text-right">{{ _lang('Owed Before') }}</th>
                               <th class="text-right">{{ _lang('Owed After') }}</th>
                               <th class="text-right">{{ _lang('Extra Interest') }}</th>
-                              <th>{{ _lang('Amount &amp; Waivers') }}</th>
+                              <th>{{ _lang('Amount') }} &amp; {{ _lang('Waivers') }}</th>
                               <th>{{ _lang('Reason') }}</th>
                               <th>{{ _lang('By') }}</th>
                            </tr>
