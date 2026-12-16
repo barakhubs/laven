@@ -399,6 +399,41 @@ class LoanController extends Controller
         ]);
     }
 
+    /**
+     * The client's payment schedule for one of their own loans: the same
+     * black-and-white page staff print, to print, save as PDF or share.
+     */
+    public function schedule(Request $request, $id)
+    {
+        $loan = $this->ownScheduleLoan($id);
+
+        return view('backend.loan.schedule_print', \App\Services\LoanScheduleService::data($loan) + [
+            'pdfUrl'  => route('loans.my_schedule_pdf', $loan->id),
+            'actions' => [_lang('Back') => route('loans.loan_details', $loan->id)],
+        ]);
+    }
+
+    public function schedule_pdf(Request $request, $id)
+    {
+        $loan = $this->ownScheduleLoan($id);
+        $pdf  = \App\Services\LoanScheduleService::pdf(\App\Services\LoanScheduleService::data($loan));
+
+        return response($pdf, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Services\LoanScheduleService::filename($loan) . '"',
+        ]);
+    }
+
+    /** One of the signed-in client's own loans that has a schedule (not cancelled); anything else is 404. */
+    private function ownScheduleLoan($id): Loan
+    {
+        return Loan::withoutGlobalScopes()
+            ->where('borrower_id', auth()->user()->member->id)
+            ->whereIn('status', [0, 1, 2, Loan::WRITTEN_OFF])
+            ->with(['borrower', 'loan_product', 'currency'])
+            ->findOrFail($id);
+    }
+
     private function ownLoans(Request $request)
     {
         return Loan::withoutGlobalScopes()

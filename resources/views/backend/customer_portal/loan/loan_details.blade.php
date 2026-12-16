@@ -6,8 +6,11 @@
 
         <div class="card-header d-flex align-items-center">
             <span class="panel-title">{{ _lang('Loan Details') }}</span>
+            @if(in_array($loan->status, [0, 1, 2, \App\Models\Loan::WRITTEN_OFF]))
+            <a class="btn btn-outline-dark btn-xs ml-auto" href="{{ route('loans.my_schedule', $loan->id) }}"><i class="ti-printer"></i>&nbsp;{{ _lang('Payment Schedule') }}</a>
+            @endif
             @if(in_array($loan->status, [1, 2, \App\Models\Loan::WRITTEN_OFF]))
-            <a class="btn btn-outline-primary btn-xs ml-auto" href="{{ route('loans.my_statement', ['loan_id' => $loan->id]) }}"><i class="ti-receipt"></i>&nbsp;{{ _lang('Statement') }}</a>
+            <a class="btn btn-outline-primary btn-xs ml-1" href="{{ route('loans.my_statement', ['loan_id' => $loan->id]) }}"><i class="ti-receipt"></i>&nbsp;{{ _lang('Statement') }}</a>
             @endif
         </div>
 

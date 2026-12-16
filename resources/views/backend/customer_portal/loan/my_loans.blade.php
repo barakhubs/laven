@@ -30,7 +30,11 @@
 					<tbody>
                         @foreach($loans as $loan)
                         <tr>
-                            <td><a href="{{ route('loans.loan_details',$loan->id) }}">{{ $loan->loan_id }}</a></td>
+                            <td><a href="{{ route('loans.loan_details',$loan->id) }}">{{ $loan->loan_id }}</a>
+                                @if(in_array($loan->status, [0, 1, 2, \App\Models\Loan::WRITTEN_OFF]))
+                                <br><a class="small" href="{{ route('loans.my_schedule', $loan->id) }}"><i class="ti-printer"></i> {{ _lang('Payment Schedule') }}</a>
+                                @endif
+                            </td>
                             <td>{{ $loan->loan_product->name }}</td>
                             <td>{{ $loan->currency->name }}</td>
                             <td class="text-right">{{ decimalPlace($loan->applied_amount, currency($loan->currency->name)) }}</td>

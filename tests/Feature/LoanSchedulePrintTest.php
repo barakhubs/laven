@@ -40,7 +40,7 @@ class LoanSchedulePrintTest extends TestCase
         ]);
         $member = Member::forceCreate([
             'first_name' => 'Schedule', 'last_name' => 'Tester ' . uniqid(), 'member_no' => 'ST' . rand(10000, 99999),
-            'country_code' => '256', 'mobile' => '0772000111', 'branch_id' => DB::table('branches')->value('id'), 'status' => 1,
+            'country_code' => '256', 'mobile' => '0772' . rand(100000, 999999), 'branch_id' => DB::table('branches')->value('id'), 'status' => 1,
         ]);
         $currency = DB::table('currency')->where('base_currency', 1)->value('id') ?? DB::table('currency')->value('id');
         $sp       = DB::table('savings_products')->insertGetId(['name' => 'ST', 'currency_id' => $currency, 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
@@ -222,5 +222,56 @@ class LoanSchedulePrintTest extends TestCase
         $loan->status = 3;
         $loan->save();
         $this->actingAs($this->admin)->get(route('loans.schedule_print', $loan->id))->assertNotFound();
+    }
+
+    /** A portal login for the loan's client. */
+    private function clientLogin(Loan $loan): User
+    {
+        $user = User::forceCreate([
+            'name' => $loan->borrower->name, 'email' => 'client-' . uniqid() . '@example.com',
+            'password' => bcrypt('Secret123!'), 'user_type' => 'customer', 'status' => 1,
+        ]);
+        $member = $loan->borrower;
+        $member->user_id = $user->id;
+        $member->save();
+
+        return $user->fresh();
+    }
+
+    public function test_client_prints_their_own_schedule_from_the_portal(): void
+    {
+        $loan   = $this->runningLoan();
+        $client = $this->clientLogin($loan);
+
+        $this->actingAs($client)->get(route('loans.my_schedule', $loan->id))->assertOk()
+            ->assertSee('PAYMENT SCHEDULE')->assertSee($loan->loan_id)->assertSee('OVERDUE')
+            ->assertSee(route('loans.my_schedule_pdf', $loan->id), false)
+            ->assertSee(route('loans.loan_details', $loan->id), false)
+            ->assertDontSee(route('loans.show', $loan->id), false);
+
+        $pdf = $this->actingAs($client)->get(route('loans.my_schedule_pdf', $loan->id))->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+
+        // Reachable from My Loans and the loan's page.
+        $this->actingAs($client)->get(route('loans.my_loans'))->assertOk()->assertSee(route('loans.my_schedule', $loan->id), false);
+        $this->actingAs($client)->get(route('loans.loan_details', $loan->id))->assertOk()->assertSee(route('loans.my_schedule', $loan->id), false);
+
+        // The staff URL is not for clients.
+        $this->actingAs($client)->get(route('loans.schedule_print', $loan->id))->assertForbidden();
+    }
+
+    public function test_client_cannot_open_someone_elses_schedule(): void
+    {
+        $mine   = $this->runningLoan();
+        $client = $this->clientLogin($mine);
+        $other  = $this->pending($this->setUpClient(), Carbon::today()->addMonth()->toDateString());
+
+        $this->actingAs($client)->get(route('loans.my_schedule', $other->id))->assertNotFound();
+        $this->actingAs($client)->get(route('loans.my_schedule_pdf', $other->id))->assertNotFound();
+
+        // Nor a cancelled loan of their own.
+        $mine->status = 3;
+        $mine->save();
+        $this->actingAs($client)->get(route('loans.my_schedule', $mine->id))->assertNotFound();
     }
 }

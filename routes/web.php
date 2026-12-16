@@ -362,6 +362,8 @@ Route::group(['middleware' => ['install']], function () {
                 Route::get('loans/my_loans', [App\Http\Controllers\Customer\LoanController::class, 'index'])->name('loans.my_loans');
                 Route::get('loans/statement', [App\Http\Controllers\Customer\LoanController::class, 'statement'])->name('loans.my_statement');
                 Route::get('loans/statement.pdf', [App\Http\Controllers\Customer\LoanController::class, 'statement_pdf'])->name('loans.my_statement_pdf');
+                Route::get('loans/{id}/schedule', [App\Http\Controllers\Customer\LoanController::class, 'schedule'])->name('loans.my_schedule');
+                Route::get('loans/{id}/schedule.pdf', [App\Http\Controllers\Customer\LoanController::class, 'schedule_pdf'])->name('loans.my_schedule_pdf');
 
                 // Deposit Money
                 Route::match(['get', 'post'], 'deposit/manual_deposit/{id}', [App\Http\Controllers\Customer\DepositController::class, 'manual_deposit'])->name('deposit.manual_deposit');
