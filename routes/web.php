@@ -177,10 +177,12 @@ Route::group(['middleware' => ['install']], function () {
 
             });
 
-            /** Client loan statement: anyone who can view loans or members (checked in the controller). **/
+            /** Client loan statement and payment schedule: anyone who can view loans or members (checked in the controller). **/
             Route::group(['prefix' => 'admin'], function () {
                 Route::get('members/{id}/loan_statement', [LoanController::class, 'statement'])->name('loans.statement');
                 Route::get('members/{id}/loan_statement.pdf', [LoanController::class, 'statement_pdf'])->name('loans.statement_pdf');
+                Route::get('loans/{id}/payment_schedule', [LoanController::class, 'schedule_print'])->name('loans.schedule_print');
+                Route::get('loans/{id}/payment_schedule.pdf', [LoanController::class, 'schedule_pdf'])->name('loans.schedule_pdf');
             });
 
             /** Dynamic Permission Routes **/

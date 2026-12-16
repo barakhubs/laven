@@ -5,10 +5,14 @@
       <div class="card">
          <div class="card-header d-sm-flex align-items-center justify-content-between">
             <div class="panel-title">{{ _lang('View Loan Details') }}</div>
-            @if(in_array($loan->status, [1, 2, \App\Models\Loan::WRITTEN_OFF]))
+            @if(in_array($loan->status, [0, 1, 2, \App\Models\Loan::WRITTEN_OFF]))
             <div class="ml-sm-auto mr-1">
+               <a class="btn btn-outline-dark btn-xs" href="{{ route('loans.schedule_print', $loan->id) }}">
+                  <i class="fas fa-print mr-1"></i>{{ _lang('Print Schedule') }}</a>
+               @if($loan->status != 0)
                <a class="btn btn-outline-primary btn-xs" href="{{ route('loans.statement', [$loan->borrower_id, 'loan_id' => $loan->id]) }}">
                   <i class="fas fa-file-invoice mr-1"></i>{{ _lang('Statement') }}</a>
+               @endif
             </div>
             @endif
             @if($loan->status == 1 && auth()->user()->isSuperAdmin())
@@ -448,12 +452,16 @@
                      <h5>{{ _lang('Repayments Schedule') }}</h5>
                      <p>{{ $loan->borrower->name }}, {{ _lang('Loan ID').': '.$loan->loan_id }}</p>
                   </div>
-                  @if(in_array($loan->status, [1, \App\Models\Loan::WRITTEN_OFF]) && auth()->user()->isSuperAdmin())
                   <div class="mb-3">
+                     @if(in_array($loan->status, [0, 1, 2, \App\Models\Loan::WRITTEN_OFF]))
+                     <a class="btn btn-outline-dark btn-xs mr-1" href="{{ route('loans.schedule_print', $loan->id) }}">
+                        <i class="fas fa-print mr-1"></i>{{ _lang('Print Schedule for Client') }}</a>
+                     @endif
+                     @if(in_array($loan->status, [1, \App\Models\Loan::WRITTEN_OFF]) && auth()->user()->isSuperAdmin())
                      <a class="btn btn-primary btn-xs" href="{{ route('loan_payments.create', ['loan_id' => $loan->id]) }}">
                         <i class="fas fa-hand-holding-usd mr-1"></i>{{ _lang('Add Repayment') }}</a>
+                     @endif
                   </div>
-                  @endif
                   @if($projected)
                   <div class="alert alert-warning">
                      <i class="fas fa-info-circle mr-1"></i>{{ _lang('Projected schedule. This loan is pending; the installments are saved when it is approved.') }}

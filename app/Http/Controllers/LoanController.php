@@ -426,6 +426,42 @@ class LoanController extends Controller {
         ]);
     }
 
+    /**
+     * One loan's payment schedule for the client, in black and white, to
+     * print, download as PDF or share. Pending loans show the proposed one.
+     */
+    public function schedule_print(Request $request, $id) {
+        $loan = $this->scheduleLoan($id);
+
+        return view('backend.loan.schedule_print', \App\Services\LoanScheduleService::data($loan) + [
+            'pdfUrl'  => route('loans.schedule_pdf', $loan->id),
+            'actions' => [_lang('Back') => route('loans.show', $loan->id)],
+        ]);
+    }
+
+    public function schedule_pdf(Request $request, $id) {
+        $loan = $this->scheduleLoan($id);
+        $pdf  = \App\Services\LoanScheduleService::pdf(\App\Services\LoanScheduleService::data($loan));
+
+        return response($pdf, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Services\LoanScheduleService::filename($loan) . '"',
+        ]);
+    }
+
+    /** Same access as the statement; the loan's branch scope still applies. Cancelled loans have no schedule. */
+    private function scheduleLoan($id): Loan {
+        $user = auth()->user();
+        if ($user->user_type == 'customer' || (! $user->isAdmin() && ! has_permission('loans.show') && ! has_permission('members.show'))) {
+            abort(403, _lang('Permission denied !'));
+        }
+
+        $loan = Loan::with(['borrower', 'currency', 'loan_product'])->findOrFail($id);
+        abort_unless(in_array((int) $loan->status, [0, 1, 2, Loan::WRITTEN_OFF]), 404);
+
+        return $loan;
+    }
+
     /** The member and the loans their statement covers; staff need to be able to view loans or members. */
     private function statementLoans(Request $request, $id): array {
         $user = auth()->user();
